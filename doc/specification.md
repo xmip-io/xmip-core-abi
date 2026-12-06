@@ -503,7 +503,13 @@ codes, the reader and writer pair — by including that header, and defines
 nothing above those that the module header defines. It versions apart:
 `XMIP_OPERATE_VERSION` is not `XMIP_ABI_VERSION`, because a surface gains a
 command far more often than a trait gains a method, and an optional symbol
-added to a section leaves `XMIP_OPERATE_VERSION` as it is.
+added to a section leaves `XMIP_OPERATE_VERSION` as it is. A value changed in
+place moves it: section 8's bands and columns, renumbered for the Reference
+Environment's map on 2026-12-05, made it 2, so a surface built against 1 is
+refused by a library of 2 at `xmip_operate_v1`, and the other way, rather
+than drawing a band or a column as another (the estate code review,
+2026-12-06). Before the first release the change is made in place and
+nothing keeps the old numbers.
 
 Its shape is the opposite of this one's. A Module implements a table Xmip
 calls; a surface calls functions Xmip implements. A data call reads a

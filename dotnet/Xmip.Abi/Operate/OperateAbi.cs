@@ -13,8 +13,10 @@ namespace Xmip.Abi.Operate;
 public static partial class OperateAbi
 {
     /// <summary>The operator boundary version this build speaks. Not the
-    /// module boundary's version, on purpose.</summary>
-    public const uint Version = 1u;
+    /// module boundary's version, on purpose; 2 since section 8's bands and
+    /// columns were renumbered in place, so a library of another version is
+    /// refused.</summary>
+    public const uint Version = 2u;
 
     /// <summary>The one symbol a runtime exports for the surfaces that watch.
     /// Section 1 of the header.</summary>

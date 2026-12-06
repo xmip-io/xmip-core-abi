@@ -36,7 +36,15 @@ extern "C" {
 /* 1. Version and entrypoint                                             */
 /* ===================================================================== */
 
-#define XMIP_OPERATE_VERSION       1u
+/*
+ * 2 since 2026-12-06: section 8's bands and columns were renumbered in place
+ * (ADR-0052, amendment 2026-12-05), so a surface built against 1 and a
+ * library of 2, or the other way, are refused at xmip_operate_v1 rather than
+ * one reading a band or a column as another. Before the first release a
+ * change is made in place and the version moves with it; nothing is kept for
+ * the old numbers.
+ */
+#define XMIP_OPERATE_VERSION       2u
 #define XMIP_OPERATE_ENTRYPOINT    "xmip_operate_v1"
 #define XMIP_WAIT_CHANGE_ENTRYPOINT "xmip_wait_change_v1"
 
@@ -614,7 +622,7 @@ typedef enum {
  * Reference Environment map draws it: the band, top to bottom, Xmip
  * Storage at the bottom; and the column, left to right as the streams run,
  * receiving, processing and sending on the path (ADR-0052, amendment
- * 2026-12-05).
+ * 2026-12-05); renumbered in place, which made XMIP_OPERATE_VERSION 2.
  */
 typedef enum {
     XMIP_BAND_OPERATION = 0,

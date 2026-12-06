@@ -16,8 +16,10 @@
 
 use crate::ffi::Str;
 
-/// Header section 1. Versioned apart from the module boundary on purpose.
-pub const XMIP_OPERATE_VERSION: u32 = 1;
+/// Header section 1. Versioned apart from the module boundary on purpose; 2
+/// since section 8's bands and columns were renumbered in place, so a
+/// surface and a library a version apart refuse each other.
+pub const XMIP_OPERATE_VERSION: u32 = 2;
 
 /// Header section 1. The one symbol a runtime exports for surfaces.
 pub const XMIP_OPERATE_ENTRYPOINT: &str = "xmip_operate_v1";
