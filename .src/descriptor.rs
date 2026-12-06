@@ -34,9 +34,12 @@ pub const XMIP_ENTRYPOINT: &str = "xmip_create_module_v1";
 ///
 /// The three name parts are the same three parts as the repository name under
 /// ADR-0011: the descriptor of `xmip-saxon-transform-xslt` reads
-/// `provider = "saxon"`, `module = "transform"`, `standard = "xslt"`. The host
-/// rejects a module whose descriptor disagrees with the artifact that asked
-/// for it.
+/// `provider = "saxon"`, `module = "transform"`, `standard = "xslt"`; a
+/// descriptor that disagrees with its own repository name is malformed. The
+/// host refuses a descriptor that is not well formed, whose `module` is not
+/// the capability loading it, or whose trait version it cannot drive
+/// ([`accepts`], ADR-0012); it does not compare `provider` or `standard` with
+/// the configuration entry that named the library.
 ///
 /// `trait_*` is the trait version the module was built against. `module_*` is
 /// the module's own version and carries no compatibility meaning for the host.

@@ -102,18 +102,17 @@ pub mod relation {
 /// Header section 8, `XmipTopologyBand`, as it crosses.
 pub mod band {
     pub const OPERATION: i32 = 0;
-    pub const PROCESSING: i32 = 1;
-    pub const PATH: i32 = 2;
-    pub const STANDBY: i32 = 3;
-    pub const EXECUTING: i32 = 4;
-    pub const INSIDE: i32 = 5;
+    pub const PATH: i32 = 1;
+    pub const EXECUTING: i32 = 2;
+    pub const STORAGE: i32 = 3;
+    pub const INSIDE: i32 = 4;
 }
 
 /// Header section 8, `XmipTopologyColumn`, as it crosses.
 pub mod column {
     pub const TX_PARTY: i32 = 0;
     pub const RECEIVING: i32 = 1;
-    pub const STORAGE: i32 = 2;
+    pub const PROCESSING: i32 = 2;
     pub const SENDING: i32 = 3;
     pub const RX_PARTY: i32 = 4;
     pub const SPANNING: i32 = 5;
@@ -409,14 +408,13 @@ mod tests {
             ),
             ("XMIP_RELATION_TRAFFIC", relation::TRAFFIC),
             ("XMIP_BAND_OPERATION", band::OPERATION),
-            ("XMIP_BAND_PROCESSING", band::PROCESSING),
             ("XMIP_BAND_PATH", band::PATH),
-            ("XMIP_BAND_STANDBY", band::STANDBY),
             ("XMIP_BAND_EXECUTING", band::EXECUTING),
+            ("XMIP_BAND_STORAGE", band::STORAGE),
             ("XMIP_BAND_INSIDE", band::INSIDE),
             ("XMIP_COLUMN_TX_PARTY", column::TX_PARTY),
             ("XMIP_COLUMN_RECEIVING", column::RECEIVING),
-            ("XMIP_COLUMN_STORAGE", column::STORAGE),
+            ("XMIP_COLUMN_PROCESSING", column::PROCESSING),
             ("XMIP_COLUMN_SENDING", column::SENDING),
             ("XMIP_COLUMN_RX_PARTY", column::RX_PARTY),
             ("XMIP_COLUMN_SPANNING", column::SPANNING),

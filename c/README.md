@@ -6,7 +6,14 @@ header, loads the runtime's library (`xmip_core_operate.dll`,
 nine `XMIP_EVENT_*_ENTRYPOINT` symbols a subscriber calls by name
 (ADR-0065). Which Events a filter matches, whether a subscriber may see them,
 the queue and the audit are the runtime's; nothing here decides any of it.
-Being in the process admits a subscriber to nothing (ADR-0065, amendment 2026-09-26): the program hands the hub its policy of who may subscribe, a callback answering allow, deny or no opinion, with `xmip_event_authorize_v1`; no node hands its own as it starts yet (open problem 67). Every drain says who in the cluster is not heard now (`xmip_event_batch_unheard_v1`, JSON; amendment 2026-10-02), and a change wakes a waiting drain with no Event; a listening subscription asks `xmip_event_unheard_v1`.
+Being in the process admits a subscriber to nothing (ADR-0065, amendment
+2026-09-26): the program hands the hub its policy of who may subscribe, a
+callback answering allow, deny or no opinion, with
+`xmip_event_authorize_v1`; no node hands its own as it starts yet (open
+problem 67). Every drain says who in the cluster is not heard now
+(`xmip_event_batch_unheard_v1`, JSON; amendment 2026-10-02), and a change
+wakes a waiting drain with no Event; a listening subscription asks
+`xmip_event_unheard_v1`.
 
 | File | What it is |
 | --- | --- |

@@ -1,59 +1,31 @@
 # xmip-core-abi
 
-The Xmip application binary interface (ABI): the stable boundary used by the
-runtime, operator surfaces, and loadable Modules.
+The Xmip application binary interface (ABI): the stable boundary between the
+runtime, the operator surfaces and loadable Modules.
 
-`include/xmip_module.h`, `include/xmip_operate.h` and `doc/specification.md`
-are normative; xmip-core-operate's library implements `xmip_operate.h` over
-the runtime (ADR-0058, amendment 2026-11-16). The Rust crate, whose source sits aside under `.src`
-(ADR-0049), is a convenience binding over that boundary and must not introduce
-Rust-specific types into the ABI: the descriptor and the two judgments a
-load makes of it — `validate_module_abi`, whether it is well formed, and
-`accepts`, ADR-0012's compatibility rule against the capability loading it,
-which the runtime's loader calls — the manifest, the FFI shapes and the
-operate types, section 6's start and validate shapes, section
-7's rule exports (`operate::rule`), section 8's publication reader
-(`operate::publication`), section 9's audit record (`operate::audit`,
-with `XMIP_EVENT_SOURCE`, the Windows Event Log source, ADR-0062) and section
-10's five exports over `cluster.xmip` (`operate::design`: its
-views, an Xmip Application's routes among them, a filter's structure and
-text, an edit, and each node's slice — ADR-0064; ADR-0031, amendment
-2026-10-05), which the VS Code extension's language server calls and
-`RuntimeRules.Design` binds for the Operation Desktop, and section
-12's technology catalogue (`operate::catalogue`: the technologies a runtime
-carries and the settings each declares, ADR-0064 amendment 2026-09-26),
-which the language server calls and `RuntimeRules.Catalogue` binds, and section
-13's System Process declaration (`operate::process`: a process declares itself,
-the declarations standing in a directory are read and one is taken away, all
-`xmip-core-runtime`'s over `xmip-core-node`'s words, ADR-0053), which
-`RuntimeRules.Processes` binds, and section 20's upgrade
-of a database's schema (`xmip_database_upgrade_v1`, the scripts
-`xmip-core-persist` writes; ADR-0015, amendment 2026-10-20), which
-`RuntimeRules.Databases` binds, and section 25's one list of every Report
-(`operate::report`: `xmip_report_v1`, its `list` and `open` acts, and
-`XmipReportKind`, whether a Report presents data that already exists or
-what a Quest probes first; ADR-0072, amendment 2026-11-10), which
-`xmip-core-report` keeps and a node's build of xmip-core-operate answers,
-and section 26's module library probed (`operate::module_probe`:
-`xmip_module_probe_v1`, opened by the runtime's one loader and judged by the
-rule a node judges a descriptor by; ADR-0012, amendment 2026-11-17), which
-`RuntimeRules.Modules` binds, and section 27's configuration document read,
-written and one key set (`operate::document`: `xmip_document_read_v1`,
-`_write_v1` and `_set_v1`, `xmip-core-configure`'s, the runtime's one
-reader; ADR-0031, amendment 2026-11-17), which `RuntimeRules.Documents`
-binds and every .NET surface and the estate's tooling read a configuration
-Xmip runs through.
-`examples/conforming.rs`
-builds as a cdylib and is the conforming artifact a loader probe is tested
-against.
+Three files are normative: `include/xmip_module.h`, the boundary a Module
+plugs into; `include/xmip_operate.h`, the boundary a surface drives Xmip
+through, which xmip-core-operate's library implements over the runtime
+(ADR-0058, amendment 2026-11-16); and `doc/specification.md`, the rules a
+module obeys. The Rust crate, whose source sits under `.src` (ADR-0049), is
+a convenience binding over both headers and must not introduce Rust-specific
+types into the ABI: the descriptor and the two judgments a load makes of it
+— `validate_module_abi`, whether it is well formed, and `accepts`,
+ADR-0012's compatibility rule against the capability loading it, which the
+runtime's loader calls — the manifest, the foreign function interface (FFI)
+shapes, `guarded`, the one frame every export runs its body through so no
+unwind crosses, and a mirror of each section of `xmip_operate.h`
+(`operate`). Which section each Rust mirror and .NET binding covers is the
+specification's section 15. `examples/conforming.rs` builds as a cdylib and
+is the conforming artifact a loader probe is tested against.
 
 Section 11's Events (ADR-0065) are `operate::event` in the Rust crate and are
 bound here for every language that subscribes in process: `c/` shows
 `xmip_operate.h` section 11 from C, with a loader header, an example and a
 test; `include/xmip_event.hpp` is a header-only C++17 wrapper whose
 subscriptions and batches release themselves; `java/` is the `se.xmip.event`
-package over the foreign function and memory API (Java 27, where it is
-final); `python/xmip_event` binds it over ctypes (Python 3.15); and .NET's is
+package over the foreign function and memory API (Java 27; the API is final
+since Java 22); `python/xmip_event` binds it over ctypes (Python 3.15); and .NET's is
 `RuntimeEvents`, in xmip-core-operate's `Xmip.Operate`, over the declarations
 `Xmip.Abi` binds, below. Each binding only crosses the boundary —
 the matching, the authorization, the queue and the audit are
@@ -79,9 +51,10 @@ compiler Rust's toolchain already requires (the MSVC build tools' `cl.exe` on
 Windows, `cc` and `c++` elsewhere), Java with the JDK, Python with Python.
 
 The .NET binding is here too: `dotnet/Xmip.Abi`, one class library declaring
-both headers for every operator surface — the cli, the PowerShell module and
-the GUI reach the C ABI through it and bind nothing themselves (ADR-0014,
-amendment of 2026-08-26). It is the binding and no more: each export's
+both headers for every .NET operator surface — the PowerShell module and the
+GUI reach the C ABI through it and bind nothing themselves (ADR-0014,
+amendment of 2026-08-26); the command line is Rust and calls the runtime
+Rust to Rust. It is the binding and no more: each export's
 symbol (`OperateAbi`), the structs that mirror the header (`XmipStr`,
 `XmipOperate`, `XmipEvent`, `XmipEventFilter`, `XmipHealthEntry`,
 `XmipMeasurement`, `XmipPublicationHead`, `XmipTopologyNode`,
@@ -109,7 +82,7 @@ status code means and both boundaries at once are
 written once, in Rust: `status_meaning::StatusMeaning`, what a status code
 means — its header name, its line of English, whether it is retryable or
 terminal — and `boundaries::Boundaries`, with `boundaries::library_file_name`,
-how a platform names a module's library. `xmip abi` and `status` render
+how a platform names a module's library. `xmip abi` and `xmip status` render
 those, and .NET asks for them through `xmip_status_meaning_v1` and
 `xmip_boundaries_v1` (`xmip_operate.h` section 28.3; `XmipStatusMeaning` and
 `XmipBoundaries` here, `RuntimeWords` in Xmip.Operate), which

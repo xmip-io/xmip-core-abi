@@ -2,11 +2,12 @@
 
   <!--
     The .NET binding over the two normative headers, include/xmip_module.h and
-    include/xmip_operate.h. ADR-0014, amendment of 2026-08-26: the cli, the
-    PowerShell module and the GUI all P/Invoke the same C ABI, and writing
-    those declarations three times would mean three things that must agree
-    about struct layout, calling convention and lifetimes — the drift an ABI
-    exists to prevent. So it is written once, here, beside the Rust binding:
+    include/xmip_operate.h. ADR-0014, amendment of 2026-08-26: the PowerShell
+    module and the GUIs all P/Invoke the same C ABI, and writing those
+    declarations in each would mean several things that must agree about
+    struct layout, calling convention and lifetimes — the drift an ABI exists
+    to prevent. The command line is Rust, on the runtime's traits (amendment
+    2026-10-12). So it is written once, here, beside the Rust binding:
     each export's symbol, and the structs and values that mirror the header.
     What calls through them — the Operate model, Xmip.Operate — is
     xmip-core-operate's, which every surface references (ADR-0052, amendment
@@ -41,8 +42,10 @@
          caller promise moves into <safety> and this line goes. -->
     <NoWarn>$(NoWarn);IDE0380</NoWarn>
 
-    <!-- The cli publishes ahead-of-time. A binding it carries must not need
-         anything the trimmer removes, and this asks the analyzers to say so. -->
+    <!-- Compiled ahead of time where it is carried: inside every C# module
+         through Xmip.Module (ADR-0075), and in Xmip.Operations on an iPhone.
+         A binding must not need anything the trimmer removes, and this asks
+         the analyzers to say so. -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 

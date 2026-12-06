@@ -80,11 +80,12 @@ public enum CommunicationPattern
 /// ADR-0052 and ADR-0056, amendments 2026-11-13).</summary>
 public enum TopologyRelation
 {
-    /// <summary>A node that does not declare storage, into the Storage node it
-    /// writes into.</summary>
+    /// <summary>A node into the Storage node it writes into, as that Storage
+    /// node measured it; on a cluster's map only where no hand-over carries
+    /// it.</summary>
     WritesInto = 0,
-    /// <summary>That Storage node, to each node whose roles serve process or
-    /// send.</summary>
+    /// <summary>A node serving a stage to each serving the next, through Xmip
+    /// Storage: receive to process, process to send.</summary>
     HandsWorkTo = 1,
     /// <summary>The first-listed Storage node, to each later-listed one.</summary>
     CopiesTo = 2,
@@ -105,17 +106,17 @@ public enum TopologyBand
 {
     /// <summary>Operational, monitoring, development, none declared: on top.</summary>
     Operation = 0,
-    /// <summary>Processing alone, over the Storage column.</summary>
-    Processing = 1,
-    /// <summary>The path: receiving, the first-listed Storage node, sending,
-    /// and the Parties beside them.</summary>
-    Path = 2,
-    /// <summary>The later-listed Storage nodes, below the first.</summary>
-    Standby = 3,
-    /// <summary>Executing, or two stage roles: a path of its own below.</summary>
-    Executing = 4,
+    /// <summary>The path: receiving, processing alone and sending, each in
+    /// its column, and the Parties beside them.</summary>
+    Path = 1,
+    /// <summary>Executing, or two stage roles: a lane of its own below the
+    /// path.</summary>
+    Executing = 2,
+    /// <summary>Xmip Storage, at the bottom: the primary first, its standbys
+    /// to its right.</summary>
+    Storage = 3,
     /// <summary>Inside a node or a stage: what a drill shows.</summary>
-    Inside = 5,
+    Inside = 4,
 }
 
 /// <summary>A column of the map, left to right as the streams run: the
@@ -127,13 +128,15 @@ public enum TopologyColumn
     TxParty = 0,
     /// <summary>Receiving, and the Receive stage inside a node.</summary>
     Receiving = 1,
-    /// <summary>Storage, and the Work Process stage inside a node.</summary>
-    Storage = 2,
+    /// <summary>Processing alone, and the Work Process stage inside a
+    /// node.</summary>
+    Processing = 2,
     /// <summary>Sending, and the Send stage inside a node.</summary>
     Sending = 3,
     /// <summary>The Parties the cluster delivers to, facing the nodes that
     /// send: the header's <c>XMIP_COLUMN_RX_PARTY</c>.</summary>
     RxParty = 4,
-    /// <summary>No one column: the operation band, the executing lane, a grid.</summary>
+    /// <summary>No one column: the operation band, the executing lane, the
+    /// storage band, a grid.</summary>
     Spanning = 5,
 }

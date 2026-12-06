@@ -610,25 +610,27 @@ typedef enum {
 } XmipTopologyRelation;
 
 /*
- * Where a drawn thing stands on the map (observe::topology::layout): the
- * band, top to bottom, and the column, left to right as the streams run.
+ * Where a drawn thing stands on the map (observe::topology::layout), as the
+ * Reference Environment map draws it: the band, top to bottom, Xmip
+ * Storage at the bottom; and the column, left to right as the streams run,
+ * receiving, processing and sending on the path (ADR-0052, amendment
+ * 2026-12-05).
  */
 typedef enum {
-    XMIP_BAND_OPERATION  = 0,
-    XMIP_BAND_PROCESSING = 1,
-    XMIP_BAND_PATH       = 2,
-    XMIP_BAND_STANDBY    = 3,
-    XMIP_BAND_EXECUTING  = 4,
-    XMIP_BAND_INSIDE     = 5
+    XMIP_BAND_OPERATION = 0,
+    XMIP_BAND_PATH      = 1,
+    XMIP_BAND_EXECUTING = 2,
+    XMIP_BAND_STORAGE   = 3,
+    XMIP_BAND_INSIDE    = 4
 } XmipTopologyBand;
 
 typedef enum {
-    XMIP_COLUMN_TX_PARTY  = 0,
-    XMIP_COLUMN_RECEIVING = 1,
-    XMIP_COLUMN_STORAGE   = 2,
-    XMIP_COLUMN_SENDING   = 3,
-    XMIP_COLUMN_RX_PARTY  = 4,
-    XMIP_COLUMN_SPANNING  = 5
+    XMIP_COLUMN_TX_PARTY   = 0,
+    XMIP_COLUMN_RECEIVING  = 1,
+    XMIP_COLUMN_PROCESSING = 2,
+    XMIP_COLUMN_SENDING    = 3,
+    XMIP_COLUMN_RX_PARTY   = 4,
+    XMIP_COLUMN_SPANNING   = 5
 } XmipTopologyColumn;
 
 typedef enum {
