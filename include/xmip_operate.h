@@ -2130,7 +2130,9 @@ typedef XmipStatus (*XmipDatabaseUpgradeFn)(XmipStr server, uint32_t from, uint3
  *
  * xmip_host_issue_v1 keeps the authority in the folder authority -
  * authority.key and authority.pem, private files, made there and called
- * name where none is kept, as the cluster's own authority is - and issues
+ * name where none is kept, as the cluster's own authority is, and its
+ * certificate signed anew as name for the key kept where it names another
+ * authority, so none is kept under a name its caller retired - and issues
  * host a fresh key and a certificate under it for server authentication
  * alone, its subject and only alternative name host: an IP address as an
  * iPAddress (RFC 5280), which a browser checks https://127.0.0.1 against,
