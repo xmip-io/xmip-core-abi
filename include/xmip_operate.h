@@ -2445,10 +2445,19 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *         after it comes what the Quest found at the level row asks, each
  *         member there only where the Quest answers it: a surface shows a
  *         title, a tally, rows and a requirement where they are, and never
- *         makes one up. The Regulation Report's, its parameter the
- *         regulation and its row a requirement:
+ *         makes one up. Every Quest's rows come with their columns,
  *
- *   "title","tally":[{"state","count"}],
+ *   "columns":[{"key","heading","means"}],
+ *
+ *         in the order a surface shows them: key is the row member shown,
+ *         heading the words over it, means what it means, its tooltip. A
+ *         surface shows each row by its columns and keeps no column of its
+ *         own; a row's says, where it has one, is that row's tooltip
+ *         (ADR-0072, amendment 2026-12-08). The Regulation Report's, its
+ *         parameter the regulation and its row a requirement, its columns
+ *         state, name and citation:
+ *
+ *   "title","tally":[{"state","count"}],"columns":[...],
  *   "rows":[{"name","citation","state"}],
  *   "requirement"?:{"name","citation","state","says",
  *     "behind":[{"kind":"location","side","name"} | {"kind":"stream","stream"}
@@ -2459,6 +2468,30 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *         tally is each state, in the order evidence, gap, not applicable,
  *         with how many requirements are in it; state is evidence, gap or
  *         not applicable; requirement is there where row names one.
+ *         The Firewall Report's, which takes no parameter, its row a
+ *         crossing, read at two levels - the node with its tally, and a row
+ *         per crossing, each already in full - its columns node, direction,
+ *         protocol, place (its heading Port or path), peer and state (its
+ *         heading Result):
+ *
+ *   "title","tally":[{"state","count"}],"columns":[...],
+ *   "rows":[{"node","direction","protocol","place","peer","state","says"}]
+ *
+ *         Each row is one crossing the node makes, as the cluster's file
+ *         places its work and the firewall it names in [environment]
+ *         firewall, a file beside it, opens it: every TCP port the node
+ *         listens on or reaches and every path a file-based Location
+ *         touches. direction is inbound (peer reaches node) or outbound
+ *         (node reaches peer); place a port number or a path; peer a node
+ *         or a far end, or "any far end" where no firewall is declared;
+ *         protocol "not declared" where no opening says one. state is what
+ *         trying it found: open, reachable, refused or not tried, the
+ *         tally's order; says, the words of the try. A node's own
+ *         configuration names no firewall and makes no crossing to a far
+ *         end. A row named is refused: "the Firewall Report shows each
+ *         crossing in full in its rows and opens none further, '<row>'
+ *         included"; so is a parameter, which it takes none of, and a
+ *         firewall named and not there or not readable.
  * XMIP_OK with the answer. XMIP_E_INVALID with the refusal, one sentence
  * opening REFUSED: an act that is none, arguments that do not read, a report
  * not in the list or not yet available, a quick report (its reader presents
