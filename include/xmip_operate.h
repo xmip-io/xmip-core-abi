@@ -2996,15 +2996,21 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          be an empty pair - and the query, {"pattern",
  *                          "location", "name" | "id" | "message", "sort",
  *                          "order"}, for Instances {"location",
- *                          "work_process", "instance"}; out
- *                          {"places":[...]}, each a place in the list given,
- *                          chosen and in order - for Event subscriptions
- *                          "unheard", the members not heard that stand
- *                          there; for Instances, each Work Process's place,
- *                          and "instances", the places of its Instances
- *                          chosen - or XMIP_E_INVALID with the REFUSED
- *                          sentence of a column or an order the list does
- *                          not take.
+ *                          "work_process", "instance", "sort", "order"};
+ *                          out {"places":[...]}, each a place in the list
+ *                          given, chosen and in order - for Event
+ *                          subscriptions "unheard", the members not heard
+ *                          that stand there; for Instances, each Work
+ *                          Process's place, "instances", the places of its
+ *                          Instances chosen and in order, "ordered", every
+ *                          Instance chosen as [Work Process place, Instance
+ *                          place] in one order across them, and "column"
+ *                          and "descending", the order taken: newest
+ *                          started first unless asked, a time or duration
+ *                          greatest first, a word ascending, the identifier
+ *                          breaking a tie (ADR-0066, amendment 2026-12-08)
+ *                          - or XMIP_E_INVALID with the REFUSED sentence of
+ *                          a column or an order the list does not take.
  *   xmip_list_columns_v1   the columns a list sorts by, its first the
  *                          default, static, in the fill shape of section 7.
  *   xmip_list_words_v1     XMIP_LIST_WORD_*, from two texts: a
@@ -3134,17 +3140,24 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  *
  *   {"work_process_instances":[{"node","work_process","failed_count",
  *     "failed":[{"journey","sequence","reason"}],
- *     "instances":[{"instance","state","waits_for","until_unix_nanos",
- *                   "correlations","code","reason","failed_by","values",
+ *     "instances":[{"instance","heading","heading_title","state",
+ *                   "waits_for","until_unix_nanos","correlations",
+ *                   "code","reason","failed_by","values",
  *                   "history":[{"at_unix_nanos","what","message","journey"}],
- *                   "earlier","turns","updated_unix_nanos"}]}]}
+ *                   "earlier","turns","updated_unix_nanos",
+ *                   "started_unix_nanos","stopped_unix_nanos",
+ *                   "duration_nanos","duration"}]}]}
  *
  * node is the scope of the node that runs the Work Process and work_process
  * its configured name; failed_count how many Messages that failed wait in
  * its queue now, and failed the oldest of them, each its Journey's
  * identifier - the one an act names - its place in the queue and why.
  * instances are newest written first: instance its identifier, the Journey
- * of the Message that started it; state running, waiting, failed,
+ * of the Message that started it; heading what every surface heads it
+ * with - its kind, Work Process, its Work Process's name, then its
+ * identifier after a middle dot - and heading_title the tooltip beside it,
+ * saying what each part is, which a text surface shows beside the heading
+ * (ADR-0066, amendment 2026-12-08); state running, waiting, failed,
  * dismissed - an operator dismissed the Message that failed it - or
  * completed; waits_for message, time, "message or time", or empty, and
  * until_unix_nanos its earliest deadline or null; correlations and values
@@ -3155,7 +3168,12 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * first - what (started, arrived, due, made, published, failed, retried or
  * dismissed), the Message and the Journey of the turn - the newest
  * sixty-four, earlier how many came before them; turns how many it has
- * taken; updated_unix_nanos when Xmip Storage last wrote it.
+ * taken; updated_unix_nanos when Xmip Storage last wrote it;
+ * started_unix_nanos when the Message that started it was handled,
+ * stopped_unix_nanos when it handled its last Message once completed,
+ * failed or dismissed, null while it runs or waits, and duration_nanos and
+ * duration how long it ran - to its stop, or to now - in nanoseconds and as
+ * every surface says it, "1m" (ADR-0066, amendment 2026-12-08).
  *
  * xmip_instances_v1 lists, for every node running in this process at or
  * beneath node (empty: every one), the Instances of its Work Process
