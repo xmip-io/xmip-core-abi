@@ -380,9 +380,9 @@ typedef XmipStatus (*XmipRoleWordsFn)(XmipStr *out, size_t cap, size_t *out_len)
 
 /*
  * The roles a declaration names - words separated by commas or +, each exact
- * lower case - each at most once, in declaration order, and receiving,
- * processing and sending together said as executing, their sum, into roles
- * (static words, the fill shape of section 5). A declaration naming any
+ * lower case, a word of two in kebab case - each at most once, in
+ * declaration order, into roles (static words, the fill shape of section
+ * 5). A declaration naming any
  * other word is XMIP_E_INVALID with no role, and the refusal sentence is
  * written into refusal as UTF-8, its true byte length in refusal_len whether
  * or not it fit (ADR-0055: refused by name, never dropped). refusal_len is 0
@@ -396,9 +396,8 @@ typedef XmipStatus (*XmipRoleDeclaredFn)(XmipStr declared,
 /*
  * The stages of the message path a role serves, named by its word (exact
  * lower case), in path order, into out (static words, the fill shape of
- * section 5): one for receiving, processing and sending, all three for
- * executing, none for a role off the path. XMIP_E_NOT_FOUND for a word that
- * is no role.
+ * section 5): one for receiving, work-processing and sending, none for a
+ * role off the path. XMIP_E_NOT_FOUND for a word that is no role.
  */
 typedef XmipStatus (*XmipRoleStagesFn)(XmipStr role,
                                        XmipStr *out, size_t cap, size_t *out_len);
@@ -621,24 +620,26 @@ typedef enum {
  * Where a drawn thing stands on the map (observe::topology::layout), as the
  * Reference Environment map draws it: the band, top to bottom, Xmip
  * Storage at the bottom; and the column, left to right as the streams run,
- * receiving, processing and sending on the path (ADR-0052, amendment
- * 2026-12-05); renumbered in place, which made XMIP_OPERATE_VERSION 2.
+ * receiving, work processing and sending on the path (ADR-0052, amendment
+ * 2026-12-05); renumbered in place, which made XMIP_OPERATE_VERSION 2. The
+ * combined band is a node serving more than one stage, in a lane of its own
+ * below the path (ADR-0056, amendment 2026-12-08: renamed, its number kept).
  */
 typedef enum {
     XMIP_BAND_OPERATION = 0,
     XMIP_BAND_PATH      = 1,
-    XMIP_BAND_EXECUTING = 2,
+    XMIP_BAND_COMBINED  = 2,
     XMIP_BAND_STORAGE   = 3,
     XMIP_BAND_INSIDE    = 4
 } XmipTopologyBand;
 
 typedef enum {
-    XMIP_COLUMN_TX_PARTY   = 0,
-    XMIP_COLUMN_RECEIVING  = 1,
-    XMIP_COLUMN_PROCESSING = 2,
-    XMIP_COLUMN_SENDING    = 3,
-    XMIP_COLUMN_RX_PARTY   = 4,
-    XMIP_COLUMN_SPANNING   = 5
+    XMIP_COLUMN_TX_PARTY        = 0,
+    XMIP_COLUMN_RECEIVING       = 1,
+    XMIP_COLUMN_WORK_PROCESSING = 2,
+    XMIP_COLUMN_SENDING         = 3,
+    XMIP_COLUMN_RX_PARTY        = 4,
+    XMIP_COLUMN_SPANNING        = 5
 } XmipTopologyColumn;
 
 typedef enum {
@@ -794,8 +795,9 @@ typedef XmipStatus (*XmipPublicationFromToFn)(const XmipPublication *publication
  * layout, the one rule; ADR-0052 and ADR-0056, amendments 2026-11-13). A
  * cluster's nodes stand by the roles they declare and the order of
  * [storage] nodes: TX-Parties, receiving, Storage, sending, RX-Parties left
- * to right, the operation band on top, processing over Storage, standbys
- * below their primary, executing in a lane of its own below; inside a node
+ * to right, the operation band on top, work processing over Storage,
+ * standbys below their primary, a node serving more than one stage in the
+ * combined lane of its own below; inside a node
  * its stages in path order. Never by traffic, never by a name. x and y run
  * from 0 to 1, left to right and top to bottom; a surface scales them to its
  * canvas. The reader computes it, not the publisher: a publication carries
@@ -2134,9 +2136,12 @@ typedef XmipStatus (*XmipDatabaseUpgradeFn)(XmipStr server, uint32_t from, uint3
  * certificate signed anew as name for the key kept where it names another
  * authority, so none is kept under a name its caller retired - and issues
  * host a fresh key and a certificate under it for server authentication
- * alone, its subject and only alternative name host: an IP address as an
- * iPAddress (RFC 5280), which a browser checks https://127.0.0.1 against,
- * any other name as a dNSName. Written into folder (created where absent)
+ * alone, its subject host and its alternative names host and, where host is
+ * on loopback, localhost, 127.0.0.1 and ::1 alike, so a browser at
+ * https://localhost reaches the host https://127.0.0.1 serves: an IP
+ * address as an iPAddress (RFC 5280), which a browser checks
+ * https://127.0.0.1 against, any other name as a dNSName. Written into
+ * folder (created where absent)
  * as host.key and host.pem, the chain leaf first, private files in place of
  * what was there: issued anew at each call. The answer is JSON,
  * {"certificate","key","anchor"}, the three files' paths, the anchor the

@@ -106,12 +106,12 @@ public enum TopologyBand
 {
     /// <summary>Operational, monitoring, development, none declared: on top.</summary>
     Operation = 0,
-    /// <summary>The path: receiving, processing alone and sending, each in
-    /// its column, and the Parties beside them.</summary>
+    /// <summary>The path: receiving, work processing and sending, each alone
+    /// in its column, and the Parties beside them.</summary>
     Path = 1,
-    /// <summary>Executing, or two stage roles: a lane of its own below the
-    /// path.</summary>
-    Executing = 2,
+    /// <summary>A node serving more than one stage: the combined lane, of its
+    /// own below the path.</summary>
+    Combined = 2,
     /// <summary>Xmip Storage, at the bottom: the primary first, its standbys
     /// to its right.</summary>
     Storage = 3,
@@ -128,15 +128,15 @@ public enum TopologyColumn
     TxParty = 0,
     /// <summary>Receiving, and the Receive stage inside a node.</summary>
     Receiving = 1,
-    /// <summary>Processing alone, and the Work Process stage inside a
+    /// <summary>Work processing alone, and the Work Process stage inside a
     /// node.</summary>
-    Processing = 2,
+    WorkProcessing = 2,
     /// <summary>Sending, and the Send stage inside a node.</summary>
     Sending = 3,
     /// <summary>The Parties the cluster delivers to, facing the nodes that
     /// send: the header's <c>XMIP_COLUMN_RX_PARTY</c>.</summary>
     RxParty = 4,
-    /// <summary>No one column: the operation band, the executing lane, the
+    /// <summary>No one column: the operation band, the combined lane, the
     /// storage band, a grid.</summary>
     Spanning = 5,
 }

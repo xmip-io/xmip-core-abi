@@ -240,7 +240,7 @@ Two exceptions:
 Unwinding across a foreign function interface (FFI) boundary is undefined behavior, not merely
 discouraged, and it stays undefined even when both sides happen to be the same
 language. A module that unwinds into the host has corrupted a process that
-was executing other people's messages.
+was carrying other people's messages.
 
 Every function a module exports catches everything at its own edge and returns
 `XMIP_E_PANIC`. In Rust that means `catch_unwind` at the outermost frame of

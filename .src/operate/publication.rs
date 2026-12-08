@@ -103,7 +103,7 @@ pub mod relation {
 pub mod band {
     pub const OPERATION: i32 = 0;
     pub const PATH: i32 = 1;
-    pub const EXECUTING: i32 = 2;
+    pub const COMBINED: i32 = 2;
     pub const STORAGE: i32 = 3;
     pub const INSIDE: i32 = 4;
 }
@@ -112,7 +112,7 @@ pub mod band {
 pub mod column {
     pub const TX_PARTY: i32 = 0;
     pub const RECEIVING: i32 = 1;
-    pub const PROCESSING: i32 = 2;
+    pub const WORK_PROCESSING: i32 = 2;
     pub const SENDING: i32 = 3;
     pub const RX_PARTY: i32 = 4;
     pub const SPANNING: i32 = 5;
@@ -409,12 +409,12 @@ mod tests {
             ("XMIP_RELATION_TRAFFIC", relation::TRAFFIC),
             ("XMIP_BAND_OPERATION", band::OPERATION),
             ("XMIP_BAND_PATH", band::PATH),
-            ("XMIP_BAND_EXECUTING", band::EXECUTING),
+            ("XMIP_BAND_COMBINED", band::COMBINED),
             ("XMIP_BAND_STORAGE", band::STORAGE),
             ("XMIP_BAND_INSIDE", band::INSIDE),
             ("XMIP_COLUMN_TX_PARTY", column::TX_PARTY),
             ("XMIP_COLUMN_RECEIVING", column::RECEIVING),
-            ("XMIP_COLUMN_PROCESSING", column::PROCESSING),
+            ("XMIP_COLUMN_WORK_PROCESSING", column::WORK_PROCESSING),
             ("XMIP_COLUMN_SENDING", column::SENDING),
             ("XMIP_COLUMN_RX_PARTY", column::RX_PARTY),
             ("XMIP_COLUMN_SPANNING", column::SPANNING),
