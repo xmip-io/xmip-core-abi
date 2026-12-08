@@ -2452,13 +2452,18 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *   "rows":[{"name","citation","state"}],
  *   "requirement"?:{"name","citation","state","says",
  *     "behind":[{"kind":"location","side","name"} | {"kind":"stream","stream"}
- *               | {"kind":"setting","key","value"}],
+ *               | {"kind":"setting","key","value"} | {"kind":"record","record"}],
  *     "actions":[{"kind":"configure","setting","says"} | {"kind":"outside","says"}
  *                | {"kind":"not-yet-available","says"}]}
  *
- *         tally is each state, in the order evidence, gap, not applicable,
- *         with how many requirements are in it; state is evidence, gap or
- *         not applicable; requirement is there where row names one.
+ *         Its choices are Xmip's own regulations - GDPR, PDL, CLOUD Act,
+ *         e-Evidence, Data Act and AI Act, a name holding a space given as
+ *         it is - and any a module adds. tally is each state, in the order
+ *         evidence, gap, not applicable, with how many requirements are in
+ *         it; state is evidence, gap or not applicable; requirement is there
+ *         where row names one. A record behind it is a record of Xmip's own
+ *         that says what Xmip does whatever the configuration says, by its
+ *         name: ADR-0045.
  * XMIP_OK with the answer. XMIP_E_INVALID with the refusal, one sentence
  * opening REFUSED: an act that is none, arguments that do not read, a report
  * not in the list or not yet available, a quick report (its reader presents
