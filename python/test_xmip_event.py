@@ -91,7 +91,7 @@ class ThroughTheRuntime(unittest.TestCase):
         self.assertEqual(refused.exception.status, -23, "XMIP_E_AUTH")
 
     def test_an_event_published_here_crosses_whole(self) -> None:
-        scope = "xmip:///python-proven/node/n1/receive/orders"
+        scope = "xmip:///python-proven/node/n1/ReceiveLocation/orders"
         self.assertEqual(self.xmip.publish(raised(scope, Outcome.FAILURE,
                                                   diagnostics={"status": "refused"})), 0)
         with self.assertRaises(EventError) as refused:
