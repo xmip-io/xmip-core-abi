@@ -1780,8 +1780,10 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * the act pause or resume (section 14), event-subscription with an Event
  * subscription's number and the act pause, resume or remove (section 11),
  * dead-message with a Message's identifier and the act replay (section 15),
- * or message with a Journey's identifier and the act retry or dismiss
- * (section 16) - as the identity the certificate proves, or on the local endpoint the
+ * message with a Journey's identifier and the act retry or dismiss
+ * (section 16), or scope with a scope at or beneath the node and the act
+ * pause or resume (xmip_surface_control_v1; ADR-0014, amendment
+ * 2026-12-09) - as the identity the certificate proves, or on the local endpoint the
  * user the operating system says this process runs as; no name crosses. The node admits
  * it by the role it grants that identity (section 18) and audits it, taken
  * or refused. Where caller is a handle this process holds a caller by
@@ -2818,7 +2820,9 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                failed Message, asked of the node the scope
  *                                is on: {"node","outcome","said"}.
  *   xmip_surface_control_v1      input {"scope","action","who"}, action pause
- *                                or resume: {"applied","result"}.
+ *                                or resume, asked of the node the scope is
+ *                                on as the act scope: {"applied","outcome",
+ *                                "result"}, outcome XMIP_ACTED_* (28.3).
  *   xmip_surface_failed_v1       input {"scope","from","most"}: section 16's
  *                                {"failed_messages":[...]} with "listed"
  *                                and "failure".
