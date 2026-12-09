@@ -68,7 +68,7 @@ pub enum UnitCapability {
     Demote,
     /// A Transformation: one Message's content into another's.
     Transform,
-    /// An Xmip Work Process's flow.
+    /// A Xmip Work Process's flow.
     WorkProcess,
     /// Validation, by a format or a custom contract; whether it runs is
     /// still the attaching artifact's `validate`.

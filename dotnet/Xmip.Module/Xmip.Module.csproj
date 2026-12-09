@@ -32,7 +32,7 @@
     <Version>$(XmipPackageVersion)</Version>
     <Authors>Xmip</Authors>
     <Company>Xmip</Company>
-    <Description>Write an Xmip Module's units in C# and publish them with NativeAOT as a native library an Xmip node opens through the C ABI, as it opens a Rust module.</Description>
+    <Description>Write a Xmip Module's units in C# and publish them with NativeAOT as a native library a Xmip node opens through the C ABI, as it opens a Rust module.</Description>
     <PackageTags>xmip;integration;messaging;module;nativeaot</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/xmip-io/Xmip</PackageProjectUrl>

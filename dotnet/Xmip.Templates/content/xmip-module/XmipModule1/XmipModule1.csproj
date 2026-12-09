@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    An Xmip Module: its units in C#, published with NativeAOT as a native
-    library an Xmip node opens through the C ABI. Xmip.Module makes the
+    A Xmip Module: its units in C#, published with NativeAOT as a native
+    library a Xmip node opens through the C ABI. Xmip.Module makes the
     library shared, exports the entrypoint and writes the module's
     [[modules]] entry, XmipModule1.module.xmip, beside it when published for
     the platform the node runs on (linux-x64, win-x64, osx-arm64 ...).
