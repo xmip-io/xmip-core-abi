@@ -35,6 +35,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::manifest::Offline;
+
 /// One compiled unit a Module provides.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -50,15 +52,17 @@ pub struct ModuleUnit {
     /// That it works offline, said explicitly: the owner, 2026-10-22, *We
     /// can only use standards, code and compiled units that explicitly work
     /// offline!* A unit that does not say `true` is refused.
-    pub offline: bool,
+    pub offline: Offline,
     /// What a call to it may give, in declared order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<UnitSetting>,
 }
 
-/// What a unit can be called as.
+/// What a unit can be called as; a third party's `match` on it keeps a
+/// `_` arm, because Xmip may name another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum UnitCapability {
     /// A Preparation Step, on the Stream.
     Prepare,
@@ -164,6 +168,7 @@ mod tests {
         .expect("reads");
         let unit = &read.units[0];
         assert_eq!(unit.capability, UnitCapability::Prepare);
+        assert_eq!(unit.offline, Offline::Works);
         assert_eq!(unit.stages, ["receive", "send"]);
         assert_eq!(
             unit.settings[0].default,

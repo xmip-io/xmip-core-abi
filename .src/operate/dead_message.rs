@@ -18,7 +18,7 @@ pub const PUBLICATION_DEAD_MESSAGES_ENTRYPOINT: &str = "xmip_publication_dead_me
 /// `xmip_dead_messages_v1`: the Dead Message Queues of every node in this
 /// process at or beneath `node` (empty: all), as JSON.
 pub type DeadMessagesFn =
-    unsafe extern "C" fn(node: Scope, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(node: Scope<'_>, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
 
 /// `xmip_publication_dead_messages_v1`: the Dead Message Queue entries a
 /// read publication carries, as JSON.

@@ -19,11 +19,12 @@ pub mod unit;
 pub mod unwind;
 
 pub use descriptor::{
-    Expectation, ModuleDescriptor, XMIP_ABI_VERSION, XMIP_ENTRYPOINT, accepts, validate_module_abi,
+    Expectation, ModuleDescriptor, Refusal, XMIP_ABI_VERSION, XMIP_ENTRYPOINT, accepts,
+    validate_module_abi,
 };
 pub use manifest::{
     ExecutionHostKind, ExtensionEntrypoint, ExtensionManifest, Module, ModuleCapability,
-    ModuleEntrypoint, ModuleIdentity, ModuleManifest,
+    ModuleEntrypoint, ModuleIdentity, ModuleManifest, Offline, Trusted,
 };
 pub use operate::{
     HealthEntry, Measurement, Operate, OperateFn, Scope, XMIP_OPERATE_ENTRYPOINT,

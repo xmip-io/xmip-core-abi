@@ -26,10 +26,10 @@ pub const PROCESS_UNDECLARE_ENTRYPOINT: &str = "xmip_process_undeclare_v1";
 /// with the file; `XMIP_E_INVALID` with the refusal in `out`; `XMIP_E_IO`
 /// with the reason; `XMIP_E_MALFORMED` when a string is not UTF-8.
 pub type DeclareFn = unsafe extern "C" fn(
-    name: Str,
-    location: Str,
-    purpose: Str,
-    properties: *const Str,
+    name: Str<'_>,
+    location: Str<'_>,
+    purpose: Str<'_>,
+    properties: *const Str<'_>,
     properties_len: usize,
     out: *mut u8,
     cap: usize,
@@ -40,7 +40,7 @@ pub type DeclareFn = unsafe extern "C" fn(
 /// into `out` as UTF-8, its true byte length in `out_len` whether or not it
 /// fit. `XMIP_OK` with the answer; `XMIP_E_MALFORMED` when it is not UTF-8.
 pub type DeclarationsFn =
-    unsafe extern "C" fn(directory: Str, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(directory: Str<'_>, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
 
 /// `file`, one a declaration stands in (`xmip-*.toml`), taken away; one
 /// already gone is as good as removed. `XMIP_OK`; `XMIP_E_INVALID` with the
@@ -48,4 +48,4 @@ pub type DeclarationsFn =
 /// is; `XMIP_E_IO` with the reason; `XMIP_E_MALFORMED` when it is not UTF-8.
 /// Whatever is written into `out` has its true byte length in `out_len`.
 pub type UndeclareFn =
-    unsafe extern "C" fn(file: Str, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(file: Str<'_>, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;

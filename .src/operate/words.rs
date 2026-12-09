@@ -124,24 +124,24 @@ pub mod list_word {
 
 /// What a status code means: static texts.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct StatusMeaning {
+#[derive(Clone, Copy, Debug)]
+pub struct StatusMeaning<'a> {
     pub known: u8,
-    pub name: Str,
-    pub meaning: Str,
+    pub name: Str<'a>,
+    pub meaning: Str<'a>,
     pub retryable: u8,
     pub terminal: u8,
 }
 
 /// The two boundaries this build speaks: static texts.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Boundaries {
+#[derive(Clone, Copy, Debug)]
+pub struct Boundaries<'a> {
     pub module_version: u32,
-    pub module_entrypoint: Str,
-    pub module_library_file_name: Str,
+    pub module_entrypoint: Str<'a>,
+    pub module_library_file_name: Str<'a>,
     pub operate_version: u32,
-    pub operate_entrypoint: Str,
+    pub operate_entrypoint: Str<'a>,
 }
 
 /// `xmip_who_v1`, `xmip_run_said_v1`, `xmip_capability_said_v1` and
@@ -149,23 +149,23 @@ pub struct Boundaries {
 pub type SaidFn = super::design::DesignFn;
 
 /// `xmip_phrase_v1`: a number in, a static text out.
-pub type WordFn = unsafe extern "C" fn(which: i32, out: *mut Str) -> i32;
+pub type WordFn = unsafe extern "C" fn(which: i32, out: *mut Str<'_>) -> i32;
 
 /// `xmip_act_outcome_v1`.
-pub type ActOutcomeFn = unsafe extern "C" fn(status: i32, out: *mut i32, word: *mut Str) -> i32;
+pub type ActOutcomeFn = unsafe extern "C" fn(status: i32, out: *mut i32, word: *mut Str<'_>) -> i32;
 
 /// `xmip_status_meaning_v1`.
-pub type StatusMeaningFn = unsafe extern "C" fn(code: i32, out: *mut StatusMeaning) -> i32;
+pub type StatusMeaningFn = unsafe extern "C" fn(code: i32, out: *mut StatusMeaning<'_>) -> i32;
 
 /// `xmip_boundaries_v1`.
-pub type BoundariesFn = unsafe extern "C" fn(out: *mut Boundaries) -> i32;
+pub type BoundariesFn = unsafe extern "C" fn(out: *mut Boundaries<'_>) -> i32;
 
 /// `xmip_sentence_v1`, `xmip_list_words_v1`: a number and two texts in, the
 /// answer written into `out`, its true length in `out_len`.
 pub type SentenceFn = unsafe extern "C" fn(
     which: i32,
-    first: Str,
-    second: Str,
+    first: Str<'_>,
+    second: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -174,7 +174,7 @@ pub type SentenceFn = unsafe extern "C" fn(
 /// `xmip_act_said_v1`.
 pub type ActSaidFn = unsafe extern "C" fn(
     outcome: i32,
-    result: Str,
+    result: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -205,7 +205,7 @@ pub type FiguresLineFn = unsafe extern "C" fn(
 /// `xmip_text_v1`.
 pub type TextFn = unsafe extern "C" fn(
     which: i32,
-    text: Str,
+    text: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -213,9 +213,9 @@ pub type TextFn = unsafe extern "C" fn(
 
 /// `xmip_validated_v1`.
 pub type ValidatedFn = unsafe extern "C" fn(
-    path: Str,
+    path: Str<'_>,
     status: i32,
-    problems: *const Str,
+    problems: *const Str<'_>,
     problems_len: usize,
     out: *mut u8,
     cap: usize,
@@ -225,8 +225,8 @@ pub type ValidatedFn = unsafe extern "C" fn(
 /// `xmip_list_query_v1`.
 pub type ListQueryFn = unsafe extern "C" fn(
     list: i32,
-    entries: Str,
-    query: Str,
+    entries: Str<'_>,
+    query: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -234,7 +234,7 @@ pub type ListQueryFn = unsafe extern "C" fn(
 
 /// `xmip_list_columns_v1`.
 pub type ListColumnsFn =
-    unsafe extern "C" fn(list: i32, out: *mut Str, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(list: i32, out: *mut Str<'_>, cap: usize, out_len: *mut usize) -> i32;
 
 #[cfg(test)]
 mod tests {

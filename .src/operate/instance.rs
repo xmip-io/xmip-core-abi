@@ -25,8 +25,8 @@ pub const PUBLICATION_INSTANCES_ENTRYPOINT: &str = "xmip_publication_instances_v
 /// (empty: all), read from the Ledger, newest written first, at most `most`
 /// of each, and the Messages that failed in its queue, as JSON.
 pub type InstancesFn = unsafe extern "C" fn(
-    node: Scope,
-    work_process: Str,
+    node: Scope<'_>,
+    work_process: Str<'_>,
     most: u32,
     out: *mut u8,
     cap: usize,

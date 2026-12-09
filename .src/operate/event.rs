@@ -7,6 +7,8 @@
 //! there — and each language binds these shapes once. Declarations only;
 //! the runtime's tests fail to compile if an export drifts from them.
 
+use core::marker::{PhantomData, PhantomPinned};
+
 use crate::ffi::Str;
 
 use super::Scope;
@@ -60,48 +62,52 @@ pub mod outcome {
 /// came in, or from the caller for a publish; an identifier is a UUID in
 /// 8-4-4-4-12 form, empty where there is none.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Event {
-    pub id: Str,
-    pub kind: Str,
+#[derive(Clone, Copy, Debug)]
+pub struct Event<'a> {
+    pub id: Str<'a>,
+    pub kind: Str<'a>,
     pub time_unix_nanos: i64,
     pub action: i32,
     pub outcome: i32,
-    pub scope: Scope,
-    pub journey: Str,
-    pub message: Str,
-    pub stream: Str,
-    pub endpoint: Str,
-    pub module: Str,
-    pub artifact: Str,
-    pub party: Str,
+    pub scope: Scope<'a>,
+    pub journey: Str<'a>,
+    pub message: Str<'a>,
+    pub stream: Str<'a>,
+    pub endpoint: Str<'a>,
+    pub module: Str<'a>,
+    pub artifact: Str<'a>,
+    pub party: Str<'a>,
     /// `diagnostics_len` strings, name then value.
-    pub diagnostics: *const Str,
+    pub diagnostics: *const Str<'a>,
     pub diagnostics_len: usize,
 }
 
 /// Header section 11, `XmipEventFilter`. An empty list or string is any.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct EventFilter {
-    pub types: *const Str,
+#[derive(Clone, Copy, Debug)]
+pub struct EventFilter<'a> {
+    pub types: *const Str<'a>,
     pub types_len: usize,
     pub outcomes: *const i32,
     pub outcomes_len: usize,
-    pub scope: Scope,
-    pub party: Str,
+    pub scope: Scope<'a>,
+    pub party: Str<'a>,
 }
 
 /// An open subscription, opaque.
 #[repr(C)]
+#[derive(Debug)]
 pub struct EventSubscription {
     _private: [u8; 0],
+    _marker: PhantomData<(*mut u8, PhantomPinned)>,
 }
 
 /// A drained batch of Events, opaque; the Events borrow from it.
 #[repr(C)]
+#[derive(Debug)]
 pub struct EventBatch {
     _private: [u8; 0],
+    _marker: PhantomData<(*mut u8, PhantomPinned)>,
 }
 
 /// `xmip_event_subscribe_v1`: this process subscribes to what `filter`
@@ -111,9 +117,9 @@ pub struct EventBatch {
 /// is refused `XMIP_E_AUTH` in `said`; its deliveries are audited as
 /// `program`'s, in `directory` when stated.
 pub type SubscribeFn = unsafe extern "C" fn(
-    program: Str,
-    directory: Str,
-    filter: *const EventFilter,
+    program: Str<'_>,
+    directory: Str<'_>,
+    filter: *const EventFilter<'_>,
     capacity: usize,
     out: *mut *mut EventSubscription,
     said: *mut u8,
@@ -127,7 +133,7 @@ pub type NextFn = unsafe extern "C" fn(
     timeout_ms: u32,
     max: usize,
     out_batch: *mut *mut EventBatch,
-    out_events: *mut *const Event,
+    out_events: *mut *const Event<'_>,
     out_len: *mut usize,
     out_refused: *mut u64,
 ) -> i32;
@@ -136,14 +142,14 @@ pub type NextFn = unsafe extern "C" fn(
 pub type BatchFreeFn = unsafe extern "C" fn(batch: *mut EventBatch);
 
 /// `XmipEventCallback`: one Event, valid for the call.
-pub type Callback = unsafe extern "C" fn(context: *mut core::ffi::c_void, event: *const Event);
+pub type Callback = unsafe extern "C" fn(context: *mut core::ffi::c_void, event: *const Event<'_>);
 
 /// `xmip_event_listen_v1`: as subscribe, calling `callback` for each Event
 /// on a thread of the runtime's.
 pub type ListenFn = unsafe extern "C" fn(
-    program: Str,
-    directory: Str,
-    filter: *const EventFilter,
+    program: Str<'_>,
+    directory: Str<'_>,
+    filter: *const EventFilter<'_>,
     capacity: usize,
     callback: Callback,
     context: *mut core::ffi::c_void,
@@ -158,7 +164,8 @@ pub type UnsubscribeFn = unsafe extern "C" fn(subscription: *mut EventSubscripti
 
 /// `xmip_event_publish_v1`: an Event of the caller's, handed to every
 /// matching subscription; how many took it.
-pub type PublishFn = unsafe extern "C" fn(event: *const Event, out_delivered: *mut usize) -> i32;
+pub type PublishFn =
+    unsafe extern "C" fn(event: *const Event<'_>, out_delivered: *mut usize) -> i32;
 
 /// Header section 11, `XmipEventDecision`: what the hosting program's policy
 /// answers of one attempt to subscribe.
@@ -173,11 +180,11 @@ pub mod decision {
 /// and the attempt's artifact and Contract; a decision.
 pub type Authorizer = unsafe extern "C" fn(
     context: *mut core::ffi::c_void,
-    party: Str,
-    mechanism: Str,
-    value: Str,
-    artifact: Str,
-    contract: Str,
+    party: Str<'_>,
+    mechanism: Str<'_>,
+    value: Str<'_>,
+    artifact: Str<'_>,
+    contract: Str<'_>,
 ) -> i32;
 
 /// `xmip_event_authorize_v1`: hand the process's hub `decide` as its policy,
@@ -202,7 +209,7 @@ pub type UnheardFn = unsafe extern "C" fn(out: *mut u8, cap: usize, out_len: *mu
 /// `xmip_event_subscriptions_v1`: this process's hub's Event subscriptions,
 /// each at `node`, as JSON.
 pub type EventSubscriptionsFn =
-    unsafe extern "C" fn(node: Scope, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(node: Scope<'_>, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
 
 /// `xmip_event_subscription_act_v1`: the Event subscription type's action
 /// `action` (section 30) - Pause, Resume or Remove - on Event subscription
@@ -210,7 +217,7 @@ pub type EventSubscriptionsFn =
 pub type EventSubscriptionActFn = unsafe extern "C" fn(
     id: u64,
     action: u32,
-    who: Str,
+    who: Str<'_>,
     said: *mut u8,
     said_cap: usize,
     said_len: *mut usize,
@@ -307,9 +314,12 @@ mod tests {
         // Ten strings, a time, two ints, a pointer and a length: what C
         // computes for the header's struct on a 64-bit or 32-bit target.
         let pointer = size_of::<usize>();
-        let strings = 10 * size_of::<Str>();
+        let strings = 10 * size_of::<Str<'_>>();
         let ints = 8 + 4 + 4;
-        assert_eq!(size_of::<Event>(), strings + ints + 2 * pointer);
-        assert_eq!(size_of::<EventFilter>(), 2 * size_of::<Str>() + 4 * pointer);
+        assert_eq!(size_of::<Event<'_>>(), strings + ints + 2 * pointer);
+        assert_eq!(
+            size_of::<EventFilter<'_>>(),
+            2 * size_of::<Str<'_>>() + 4 * pointer
+        );
     }
 }

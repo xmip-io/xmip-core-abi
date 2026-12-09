@@ -22,4 +22,4 @@ pub const TECHNOLOGY_CATALOGUE_ENTRYPOINT: &str = "xmip_technology_catalogue_v1"
 /// `XMIP_E_INVALID` with the refusal, one sentence, when the runtime carries
 /// no technology of that name; `XMIP_E_MALFORMED` when it is not UTF-8.
 pub type CatalogueFn =
-    unsafe extern "C" fn(technology: Str, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(technology: Str<'_>, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;

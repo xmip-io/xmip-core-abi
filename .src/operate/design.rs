@@ -47,8 +47,8 @@ pub const CLUSTER_SIGNED_SLICE_ENTRYPOINT: &str = "xmip_cluster_signed_slice_v1"
 /// `XMIP_OK` with the answer in `out`; `XMIP_E_INVALID` with the refusal, one
 /// sentence, in `out`; `XMIP_E_MALFORMED` when either is not UTF-8.
 pub type DesignFn = unsafe extern "C" fn(
-    input: Str,
-    argument: Str,
+    input: Str<'_>,
+    argument: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,

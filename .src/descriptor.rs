@@ -78,33 +78,117 @@ impl fmt::Display for ModuleDescriptor {
     }
 }
 
+/// Why the host refuses a descriptor: the one fact about the library an
+/// operator holding it has to fix, each naming the descriptor as it reads
+/// (its [`Display`](fmt::Display)) and what disagrees with what.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Refusal {
+    /// Built against another ABI version than this host speaks.
+    AbiVersion { descriptor: String, built: u32 },
+    /// No provider or no module named.
+    Nameless { descriptor: String },
+    /// A provider other than `core` naming no standard.
+    NoStandard { descriptor: String },
+    /// The trait of another capability than the one loading it.
+    OtherTrait {
+        descriptor: String,
+        answers: String,
+        loading: &'static str,
+    },
+    /// A trait generation apart from the one the host speaks.
+    TraitMajor {
+        descriptor: String,
+        built: u32,
+        loading: &'static str,
+        speaks: u32,
+    },
+    /// A table newer than the host can drive.
+    TraitMinor {
+        descriptor: String,
+        built: u32,
+        loading: &'static str,
+        speaks: u32,
+    },
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AbiVersion { descriptor, built } => write!(
+                f,
+                "{descriptor} is built against ABI version {built}, and this host speaks \
+                 {XMIP_ABI_VERSION}"
+            ),
+            Self::Nameless { descriptor } => write!(
+                f,
+                "{descriptor} does not name its provider and module; ADR-0011 gives every \
+                 module both"
+            ),
+            Self::NoStandard { descriptor } => write!(
+                f,
+                "{descriptor} names no standard, and only the core provider may omit one"
+            ),
+            Self::OtherTrait {
+                descriptor,
+                answers,
+                loading,
+            } => write!(
+                f,
+                "{descriptor} answers the '{answers}' trait and '{loading}' is loading it: \
+                 descriptor.module must equal the loading capability"
+            ),
+            Self::TraitMajor {
+                descriptor,
+                built,
+                loading,
+                speaks,
+            } => write!(
+                f,
+                "{descriptor} is built against trait_major {built} and '{loading}' speaks \
+                 {speaks}: a major generation apart is a different trait"
+            ),
+            Self::TraitMinor {
+                descriptor,
+                built,
+                loading,
+                speaks,
+            } => write!(
+                f,
+                "{descriptor} is built against trait_minor {built} and '{loading}' speaks \
+                 {speaks}: trait_minor must be less than or equal to the host's"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Refusal {}
+
 /// Whether the host accepts this descriptor. A load-time rejection, never a
 /// cast — the header's words about the vtable, applied one step earlier.
 ///
 /// # Errors
 ///
-/// Names what disagrees and with what, because the operator reading the
-/// refusal is holding a library file and needs to know which fact about it to
-/// fix: an ABI built for another version, a nameless provider or module, or a
-/// non-core provider claiming no standard.
-pub fn validate_module_abi(descriptor: &ModuleDescriptor) -> Result<(), String> {
+/// [`Refusal`]: an ABI built for another version, a nameless provider or
+/// module, or a non-core provider claiming no standard.
+pub fn validate_module_abi(descriptor: &ModuleDescriptor) -> Result<(), Refusal> {
     if descriptor.abi_version != XMIP_ABI_VERSION {
-        return Err(format!(
-            "{descriptor} is built against ABI version {}, and this host speaks {XMIP_ABI_VERSION}",
-            descriptor.abi_version
-        ));
+        return Err(Refusal::AbiVersion {
+            descriptor: descriptor.to_string(),
+            built: descriptor.abi_version,
+        });
     }
 
     if descriptor.provider.trim().is_empty() || descriptor.module.trim().is_empty() {
-        return Err(format!(
-            "{descriptor} does not name its provider and module; ADR-0011 gives every module both"
-        ));
+        return Err(Refusal::Nameless {
+            descriptor: descriptor.to_string(),
+        });
     }
 
     if descriptor.standard.trim().is_empty() && descriptor.provider != "core" {
-        return Err(format!(
-            "{descriptor} names no standard, and only the core provider may omit one"
-        ));
+        return Err(Refusal::NoStandard {
+            descriptor: descriptor.to_string(),
+        });
     }
 
     Ok(())
@@ -115,21 +199,21 @@ pub fn validate_module_abi(descriptor: &ModuleDescriptor) -> Result<(), String> 
 /// ADR-0012 clause 6: each core module versions its own trait, so the trait
 /// version here is the loading capability's own and never a platform-wide
 /// number. `contract` at 1.0 says nothing about `transport` at 1.0.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Expectation {
     /// The loading capability's name, as `descriptor.module` spells it:
     /// `contract`, `transport`, `message`, `path` (ADR-0011, the second of
     /// the three name parts).
-    pub module: String,
+    pub module: &'static str,
     pub trait_major: u32,
     pub trait_minor: u32,
 }
 
 impl Expectation {
     #[must_use]
-    pub fn new(module: &str, trait_major: u32, trait_minor: u32) -> Self {
+    pub const fn new(module: &'static str, trait_major: u32, trait_minor: u32) -> Self {
         Self {
-            module: module.to_string(),
+            module,
             trait_major,
             trait_minor,
         }
@@ -146,35 +230,37 @@ impl Expectation {
 ///
 /// # Errors
 ///
-/// Names the one field that disagreed and what was expected. An operator
-/// reading this is holding a library file and has to know which fact about it
-/// to fix — a module built for another capability, a trait generation apart,
-/// or a table newer than the host can drive.
-pub fn accepts(descriptor: &ModuleDescriptor, expected: &Expectation) -> Result<(), String> {
+/// [`Refusal`], naming the one field that disagreed and what was expected:
+/// an operator reading it is holding a library file and has to know which
+/// fact about it to fix — a module built for another capability, a trait
+/// generation apart, or a table newer than the host can drive.
+pub fn accepts(descriptor: &ModuleDescriptor, expected: &Expectation) -> Result<(), Refusal> {
     validate_module_abi(descriptor)?;
 
     if descriptor.module != expected.module {
-        return Err(format!(
-            "{descriptor} answers the '{}' trait and '{}' is loading it: \
-             descriptor.module must equal the loading capability",
-            descriptor.module, expected.module
-        ));
+        return Err(Refusal::OtherTrait {
+            descriptor: descriptor.to_string(),
+            answers: descriptor.module.clone(),
+            loading: expected.module,
+        });
     }
 
     if descriptor.trait_major != expected.trait_major {
-        return Err(format!(
-            "{descriptor} is built against trait_major {} and '{}' speaks {}: \
-             a major generation apart is a different trait",
-            descriptor.trait_major, expected.module, expected.trait_major
-        ));
+        return Err(Refusal::TraitMajor {
+            descriptor: descriptor.to_string(),
+            built: descriptor.trait_major,
+            loading: expected.module,
+            speaks: expected.trait_major,
+        });
     }
 
     if descriptor.trait_minor > expected.trait_minor {
-        return Err(format!(
-            "{descriptor} is built against trait_minor {} and '{}' speaks {}: \
-             trait_minor must be less than or equal to the host's",
-            descriptor.trait_minor, expected.module, expected.trait_minor
-        ));
+        return Err(Refusal::TraitMinor {
+            descriptor: descriptor.to_string(),
+            built: descriptor.trait_minor,
+            loading: expected.module,
+            speaks: expected.trait_minor,
+        });
     }
 
     Ok(())
@@ -225,7 +311,9 @@ mod tests {
         let mut descriptor = saxon_xslt();
         descriptor.abi_version = 2;
 
-        let refusal = validate_module_abi(&descriptor).expect_err("must refuse");
+        let refusal = validate_module_abi(&descriptor)
+            .expect_err("must refuse")
+            .to_string();
 
         assert!(refusal.contains("version 2"), "got: {refusal}");
         assert!(refusal.contains("speaks 1"), "got: {refusal}");
@@ -284,7 +372,9 @@ mod tests {
         let mut foreign = contract_rust();
         foreign.abi_version = XMIP_ABI_VERSION + 1;
 
-        let refusal = accepts(&foreign, &contract()).expect_err("must refuse");
+        let refusal = accepts(&foreign, &contract())
+            .expect_err("must refuse")
+            .to_string();
 
         assert!(refusal.contains("ABI version 2"), "got: {refusal}");
     }
@@ -294,7 +384,9 @@ mod tests {
         let mut transport = contract_rust();
         transport.module = "transport".to_string();
 
-        let refusal = accepts(&transport, &contract()).expect_err("must refuse");
+        let refusal = accepts(&transport, &contract())
+            .expect_err("must refuse")
+            .to_string();
 
         assert!(refusal.contains("descriptor.module"), "got: {refusal}");
         assert!(refusal.contains("'transport' trait"), "got: {refusal}");
@@ -309,7 +401,9 @@ mod tests {
         let mut older = contract_rust();
         older.trait_major = 2;
 
-        let refusal = accepts(&older, &contract()).expect_err("must refuse");
+        let refusal = accepts(&older, &contract())
+            .expect_err("must refuse")
+            .to_string();
 
         assert!(refusal.contains("trait_major 2"), "got: {refusal}");
         assert!(refusal.contains("speaks 1"), "got: {refusal}");
@@ -321,7 +415,8 @@ mod tests {
         newer.trait_minor = 3;
 
         let refusal = accepts(&newer, &Expectation::new("contract", 1, 2))
-            .expect_err("the host cannot drive a table it does not know");
+            .expect_err("the host cannot drive a table it does not know")
+            .to_string();
 
         assert!(refusal.contains("trait_minor 3"), "got: {refusal}");
         assert!(refusal.contains("speaks 2"), "got: {refusal}");

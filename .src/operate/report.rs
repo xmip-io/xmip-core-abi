@@ -23,8 +23,8 @@ pub mod kind {
 /// JSON object, answered as JSON in `out` as UTF-8, its true length in
 /// `out_len` whether or not it fit.
 pub type ReportFn = unsafe extern "C" fn(
-    act: Str,
-    arguments: Str,
+    act: Str<'_>,
+    arguments: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,

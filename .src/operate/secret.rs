@@ -16,10 +16,10 @@ pub const SECRETS_ENTRYPOINT: &str = "xmip_secrets_v1";
 pub type SecretFn = unsafe extern "C" fn(
     remote: *const Remote,
     caller: u64,
-    node: Str,
-    name: Str,
-    kind: Str,
-    value: Str,
+    node: Str<'_>,
+    name: Str<'_>,
+    kind: Str<'_>,
+    value: Str<'_>,
     said: *mut u8,
     cap: usize,
     said_len: *mut usize,
@@ -29,7 +29,7 @@ pub type SecretFn = unsafe extern "C" fn(
 pub type SecretsFn = unsafe extern "C" fn(
     remote: *const Remote,
     caller: u64,
-    node: Str,
+    node: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,

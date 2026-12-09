@@ -6,6 +6,8 @@
 //! and run back as the header's values (ADR-0027 and ADR-0052, amendments
 //! 2026-09-24). Declarations only, as the rest of this crate.
 
+use core::marker::{PhantomData, PhantomPinned};
+
 use super::{HealthEntry, Measurement, Scope};
 use crate::ffi::Str;
 
@@ -133,14 +135,18 @@ pub mod run_list {
 
 /// A read publication, opaque: only the runtime knows what is behind it.
 #[repr(C)]
+#[derive(Debug)]
 pub struct Publication {
     _private: [u8; 0],
+    _marker: PhantomData<(*mut u8, PhantomPinned)>,
 }
 
 /// A read curve, opaque.
 #[repr(C)]
+#[derive(Debug)]
 pub struct Curve {
     _private: [u8; 0],
+    _marker: PhantomData<(*mut u8, PhantomPinned)>,
 }
 
 /// Header section 8. Who published, where, and the run's and topology's own
@@ -148,29 +154,29 @@ pub struct Curve {
 /// `short_name` and `cluster_file` are how its cluster is named for a person,
 /// each empty where the publisher does not say it.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct PublicationHead {
-    pub source: Str,
-    pub node: Scope,
+#[derive(Clone, Copy, Debug)]
+pub struct PublicationHead<'a> {
+    pub source: Str<'a>,
+    pub node: Scope<'a>,
     pub has_run: u8,
-    pub cluster: Str,
-    pub stress: Str,
+    pub cluster: Str<'a>,
+    pub stress: Str<'a>,
     pub has_topology: u8,
-    pub topology_source: Str,
+    pub topology_source: Str<'a>,
     pub topology_observed_unix_nanos: i64,
-    pub short_name: Str,
-    pub cluster_file: Str,
+    pub short_name: Str<'a>,
+    pub cluster_file: Str<'a>,
 }
 
 /// Header section 8. One thing that communicates.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct TopologyNode {
-    pub id: Str,
-    pub parent: Str,
-    pub label: Str,
+#[derive(Clone, Copy, Debug)]
+pub struct TopologyNode<'a> {
+    pub id: Str<'a>,
+    pub parent: Str<'a>,
+    pub label: Str<'a>,
     pub kind: i32,
-    pub scope: Scope,
+    pub scope: Scope<'a>,
     pub health: i32,
     pub origin: i32,
     /// From zero to one.
@@ -178,42 +184,42 @@ pub struct TopologyNode {
     /// What moved through it per second over its publisher's window
     /// (`observe::topology::window`), zero where nothing moved.
     pub activity: f64,
-    pub evidence: Str,
+    pub evidence: Str<'a>,
     /// The role words it declares, comma separated; empty for none.
-    pub roles: Str,
+    pub roles: Str<'a>,
     /// Its place in `[storage] nodes`, from zero; -1 for none.
     pub place: i32,
     /// Where a Storage node of several stands among them as it reports
     /// itself running, as a person reads it — `Storage, primary`, `Storage,
     /// standby` or `Storage, finding` (`observe::topology::StorageStanding`);
     /// empty for none.
-    pub standing: Str,
+    pub standing: Str<'a>,
 }
 
 /// Header section 8. One communication relationship, and how its ends are
 /// related.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct TopologyLink {
-    pub id: Str,
-    pub from: Str,
-    pub to: Str,
+#[derive(Clone, Copy, Debug)]
+pub struct TopologyLink<'a> {
+    pub id: Str<'a>,
+    pub from: Str<'a>,
+    pub to: Str<'a>,
     pub pattern: i32,
     pub origin: i32,
     pub relation: i32,
-    pub protocol: Str,
+    pub protocol: Str<'a>,
     pub health: i32,
     pub volume: u64,
     pub rate: f64,
     pub latency_ms: f64,
     pub progress: f64,
     pub attempts: u32,
-    pub evidence: Str,
+    pub evidence: Str<'a>,
 }
 
 /// Read a publication's text into a handle, or refuse it with a report.
 pub type ReadFn = unsafe extern "C" fn(
-    text: Str,
+    text: Str<'_>,
     out: *mut *mut Publication,
     report: *mut u8,
     cap: usize,
@@ -225,12 +231,12 @@ pub type FreeFn = unsafe extern "C" fn(publication: *mut Publication);
 
 /// The head of a read publication.
 pub type HeadFn =
-    unsafe extern "C" fn(publication: *const Publication, out: *mut PublicationHead) -> i32;
+    unsafe extern "C" fn(publication: *const Publication, out: *mut PublicationHead<'_>) -> i32;
 
 /// The records, in the fill shape.
 pub type RecordsFn = unsafe extern "C" fn(
     publication: *const Publication,
-    out: *mut HealthEntry,
+    out: *mut HealthEntry<'_>,
     cap: usize,
     out_len: *mut usize,
 ) -> i32;
@@ -238,7 +244,7 @@ pub type RecordsFn = unsafe extern "C" fn(
 /// The counts, in the fill shape.
 pub type CountsFn = unsafe extern "C" fn(
     publication: *const Publication,
-    out: *mut Measurement,
+    out: *mut Measurement<'_>,
     cap: usize,
     out_len: *mut usize,
 ) -> i32;
@@ -246,7 +252,7 @@ pub type CountsFn = unsafe extern "C" fn(
 /// The topology's nodes, in the fill shape.
 pub type NodesFn = unsafe extern "C" fn(
     publication: *const Publication,
-    out: *mut TopologyNode,
+    out: *mut TopologyNode<'_>,
     cap: usize,
     out_len: *mut usize,
 ) -> i32;
@@ -254,7 +260,7 @@ pub type NodesFn = unsafe extern "C" fn(
 /// The topology's links, in the fill shape.
 pub type LinksFn = unsafe extern "C" fn(
     publication: *const Publication,
-    out: *mut TopologyLink,
+    out: *mut TopologyLink<'_>,
     cap: usize,
     out_len: *mut usize,
 ) -> i32;
@@ -263,14 +269,14 @@ pub type LinksFn = unsafe extern "C" fn(
 pub type RunFn = unsafe extern "C" fn(
     publication: *const Publication,
     list: u32,
-    out: *mut Str,
+    out: *mut Str<'_>,
     cap: usize,
     out_len: *mut usize,
 ) -> i32;
 
 /// Read a curve's text into a handle, or refuse it with a report.
 pub type CurveReadFn = unsafe extern "C" fn(
-    text: Str,
+    text: Str<'_>,
     out: *mut *mut Curve,
     report: *mut u8,
     cap: usize,
@@ -281,7 +287,7 @@ pub type CurveReadFn = unsafe extern "C" fn(
 /// shape.
 pub type CurvePointsFn = unsafe extern "C" fn(
     curve: *const Curve,
-    out: *mut Measurement,
+    out: *mut Measurement<'_>,
     cap: usize,
     out_len: *mut usize,
 ) -> i32;
@@ -293,7 +299,7 @@ pub type CurveFreeFn = unsafe extern "C" fn(curve: *mut Curve);
 /// where it went, as JSON: `from`, `to`, `hops` and `unrouted`.
 pub type FromToFn = unsafe extern "C" fn(
     publication: *const Publication,
-    scope: Str,
+    scope: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -302,17 +308,17 @@ pub type FromToFn = unsafe extern "C" fn(
 /// What a topology value is called: the word a publication writes and the
 /// name a person reads, both static.
 pub type TopologyWordsFn =
-    unsafe extern "C" fn(value: i32, out_word: *mut Str, out_name: *mut Str) -> i32;
+    unsafe extern "C" fn(value: i32, out_word: *mut Str<'_>, out_name: *mut Str<'_>) -> i32;
 
 /// What a line of a pattern or a relation means, one static sentence.
-pub type TopologyMeaningFn = unsafe extern "C" fn(value: i32, out_meaning: *mut Str) -> i32;
+pub type TopologyMeaningFn = unsafe extern "C" fn(value: i32, out_meaning: *mut Str<'_>) -> i32;
 
 /// Header section 8. Where one drawn thing stands, its id borrowed from the
 /// publication, `x` and `y` from zero to one.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct TopologyPlace {
-    pub id: Str,
+#[derive(Clone, Copy, Debug)]
+pub struct TopologyPlace<'a> {
+    pub id: Str<'a>,
     pub x: f64,
     pub y: f64,
     pub band: i32,
@@ -323,10 +329,10 @@ pub struct TopologyPlace {
 /// only the `shown_len` ids `shown` names — in the fill shape.
 pub type LayoutFn = unsafe extern "C" fn(
     publication: *const Publication,
-    focus: Str,
-    shown: *const Str,
+    focus: Str<'_>,
+    shown: *const Str<'_>,
     shown_len: usize,
-    out: *mut TopologyPlace,
+    out: *mut TopologyPlace<'_>,
     cap: usize,
     out_len: *mut usize,
 ) -> i32;
@@ -449,16 +455,16 @@ mod tests {
 
     #[test]
     fn the_structs_are_plain_c_layouts() {
-        let s = size_of::<Str>();
+        let s = size_of::<Str<'_>>();
         // Seven strings, four ints and two doubles: kind pads to 8, health and
         // origin are 8, place pads to 8 before the standing.
-        assert_eq!(size_of::<TopologyNode>(), 7 * s + 8 + 8 + 16 + 8);
+        assert_eq!(size_of::<TopologyNode<'_>>(), 7 * s + 8 + 8 + 16 + 8);
         // Five strings, four ints, volume, three doubles, attempts padded:
         // pattern, origin and relation pad to 16.
-        assert_eq!(size_of::<TopologyLink>(), 5 * s + 16 + 8 + 8 + 24 + 8);
+        assert_eq!(size_of::<TopologyLink<'_>>(), 5 * s + 16 + 8 + 8 + 24 + 8);
         // A string, two doubles and two ints.
-        assert_eq!(size_of::<TopologyPlace>(), s + 16 + 8);
+        assert_eq!(size_of::<TopologyPlace<'_>>(), s + 16 + 8);
         // Seven strings, two flags padded, and when the topology was drawn.
-        assert_eq!(size_of::<PublicationHead>(), 7 * s + 8 + 8 + 8);
+        assert_eq!(size_of::<PublicationHead<'_>>(), 7 * s + 8 + 8 + 8);
     }
 }

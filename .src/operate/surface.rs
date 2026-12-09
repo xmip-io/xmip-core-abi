@@ -3,6 +3,8 @@
 //! to act (ADR-0052, amendment 2026-11-18). Declarations only; the
 //! runtime's tests fail to compile if an export drifts from its type.
 
+use core::marker::{PhantomData, PhantomPinned};
+
 use crate::ffi::Str;
 use crate::operate::publication::Publication;
 use crate::operate::remote::SignFn;
@@ -58,22 +60,24 @@ pub const UNNAMED_ENTRYPOINT: &str = "xmip_surface_unnamed_v1";
 
 /// A surface, opaque: only the runtime knows what is behind it.
 #[repr(C)]
+#[derive(Debug)]
 pub struct Surface {
     _private: [u8; 0],
+    _marker: PhantomData<(*mut u8, PhantomPinned)>,
 }
 
 /// A surface opened over one place: `place` the snapshot's path or the
 /// local endpoint (empty: none named), `within` a local call's bound in
 /// milliseconds (0: what the node declared), unused by a snapshot.
-pub type OpenFn = unsafe extern "C" fn(place: Str, within: u32, out: *mut *mut Surface) -> i32;
+pub type OpenFn = unsafe extern "C" fn(place: Str<'_>, within: u32, out: *mut *mut Surface) -> i32;
 
 /// A surface opened over a node at `address`, presenting the PEM files the
 /// three paths name, each empty where none is named.
 pub type RemoteFn = unsafe extern "C" fn(
-    address: Str,
-    certificate: Str,
-    key: Str,
-    anchors: Str,
+    address: Str<'_>,
+    certificate: Str<'_>,
+    key: Str<'_>,
+    anchors: Str<'_>,
     out: *mut *mut Surface,
 ) -> i32;
 
@@ -81,10 +85,10 @@ pub type RemoteFn = unsafe extern "C" fn(
 /// path `certificate`, whose key the keeper `keeper` names holds and signs
 /// with through `sign` and `context`, and trusting the anchors at `anchors`.
 pub type RemoteKeptFn = unsafe extern "C" fn(
-    address: Str,
-    certificate: Str,
-    anchors: Str,
-    keeper: Str,
+    address: Str<'_>,
+    certificate: Str<'_>,
+    anchors: Str<'_>,
+    keeper: Str<'_>,
     sign: SignFn,
     context: *mut core::ffi::c_void,
     out: *mut *mut Surface,
@@ -99,8 +103,8 @@ pub type FreeFn = unsafe extern "C" fn(surface: *mut Surface);
 pub type AskFn = unsafe extern "C" fn(
     surface: *const Surface,
     caller: u64,
-    input: Str,
-    argument: Str,
+    input: Str<'_>,
+    argument: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,

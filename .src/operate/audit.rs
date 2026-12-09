@@ -53,13 +53,13 @@ pub mod kept {
 /// `out_kept`; where it went and why, when it did not go to the sink, into
 /// `said` as UTF-8, its true length in `said_len`.
 pub type AuditFn = unsafe extern "C" fn(
-    program: Str,
-    directory: Str,
-    action: Str,
+    program: Str<'_>,
+    directory: Str<'_>,
+    action: Str<'_>,
     phase: i32,
     severity: i32,
-    message: Str,
-    properties: *const Str,
+    message: Str<'_>,
+    properties: *const Str<'_>,
     properties_len: usize,
     out_kept: *mut i32,
     said: *mut u8,
@@ -71,8 +71,8 @@ pub type AuditFn = unsafe extern "C" fn(
 /// `query` holds `query_len` strings, key then value; the answer is the
 /// header's JSON, written into `out` as UTF-8, its true length in `out_len`.
 pub type AuditReadFn = unsafe extern "C" fn(
-    directory: Str,
-    query: *const Str,
+    directory: Str<'_>,
+    query: *const Str<'_>,
     query_len: usize,
     out: *mut u8,
     cap: usize,

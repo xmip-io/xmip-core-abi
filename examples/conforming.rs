@@ -18,11 +18,11 @@
 //! cargo build --example conforming
 //! xmip probe target/debug/examples/conforming.dll
 //! ```
-#![allow(
+#![expect(
     unsafe_code,
     reason = "the one purpose of this file is to stand on the far side of the \
-              C boundary; the manifest's deny is lowered here exactly as its \
-              own comment says the vtable eventually will"
+              C boundary, so the workspace's deny is lowered here and nowhere \
+              else in the crate (test/Unsafe.Test.ps1)"
 )]
 
 use xmip_core_abi::ffi::{Host, Module, Str, WireDescriptor, status};
@@ -37,7 +37,7 @@ use xmip_core_abi::{XMIP_ABI_VERSION, guarded};
 /// checks what it can — a null pointer or a foreign version is refused, never
 /// dereferenced into.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn xmip_create_module_v1(host: *const Host, out: *mut Module) -> i32 {
+pub unsafe extern "C" fn xmip_create_module_v1(host: *const Host<'_>, out: *mut Module<'_>) -> i32 {
     // Section 6: nothing unwinds into the host; a panic answers PANIC.
     // SAFETY: the caller's contract is this export's, passed on whole.
     guarded(status::PANIC, || unsafe { create(host, out) })
@@ -48,7 +48,7 @@ pub unsafe extern "C" fn xmip_create_module_v1(host: *const Host, out: *mut Modu
 /// # Safety
 ///
 /// As [`xmip_create_module_v1`].
-unsafe fn create(host: *const Host, out: *mut Module) -> i32 {
+unsafe fn create(host: *const Host<'_>, out: *mut Module<'_>) -> i32 {
     if host.is_null() || out.is_null() {
         return status::INVALID;
     }
@@ -72,8 +72,8 @@ unsafe fn create(host: *const Host, out: *mut Module) -> i32 {
         *out = Module {
             descriptor: WireDescriptor {
                 abi_version: XMIP_ABI_VERSION,
-                provider: Str::from_static("core"),
-                module: Str::from_static("conformance"),
+                provider: Str::new("core"),
+                module: Str::new("conformance"),
                 // Empty is legal only for the core provider, which this is.
                 standard: Str::empty(),
                 trait_major: 1,
@@ -100,7 +100,7 @@ unsafe fn create(host: *const Host, out: *mut Module) -> i32 {
 /// Section 7: detail for the most recent failing call. Nothing here can fail,
 /// so the answer is the empty string, which the header makes legal.
 /// Guarded as every function a module hands the host is (section 6).
-unsafe extern "C" fn last_error(_state: *mut core::ffi::c_void) -> Str {
+unsafe extern "C" fn last_error(_state: *mut core::ffi::c_void) -> Str<'static> {
     guarded(Str::empty(), Str::empty)
 }
 

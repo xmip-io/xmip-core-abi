@@ -6,6 +6,8 @@
 //! Declarations only; the runtime's tests fail to compile if an export
 //! drifts from them.
 
+use core::marker::{PhantomData, PhantomPinned};
+
 use crate::ffi::Str;
 
 /// `xmip_remote_open_v1`.
@@ -55,23 +57,27 @@ pub const CALLER_PROCESS_ENTRYPOINT: &str = "xmip_caller_process_v1";
 
 /// A node reached at its operate address, opaque.
 #[repr(C)]
+#[derive(Debug)]
 pub struct Remote {
     _private: [u8; 0],
+    _marker: PhantomData<(*mut u8, PhantomPinned)>,
 }
 
 /// An operate listener this process serves, opaque.
 #[repr(C)]
+#[derive(Debug)]
 pub struct Served {
     _private: [u8; 0],
+    _marker: PhantomData<(*mut u8, PhantomPinned)>,
 }
 
 /// `xmip_remote_open_v1`: the node at `address`, `host:port`, presenting
 /// `certificate` with `key` and trusting `anchors`, each PEM.
 pub type OpenFn = unsafe extern "C" fn(
-    address: Str,
-    certificate: Str,
-    key: Str,
-    anchors: Str,
+    address: Str<'_>,
+    certificate: Str<'_>,
+    key: Str<'_>,
+    anchors: Str<'_>,
     out: *mut *mut Remote,
     report: *mut u8,
     cap: usize,
@@ -83,7 +89,7 @@ pub type OpenFn = unsafe extern "C" fn(
 /// keeper's sentence there instead.
 pub type SignFn = unsafe extern "C" fn(
     context: *mut core::ffi::c_void,
-    message: crate::ffi::Slice,
+    message: crate::ffi::Slice<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -93,9 +99,9 @@ pub type SignFn = unsafe extern "C" fn(
 /// `certificate`, whose key the surface's keeper holds and signs with
 /// through `sign` and `context`, and trusting `anchors`.
 pub type OpenKeptFn = unsafe extern "C" fn(
-    address: Str,
-    certificate: Str,
-    anchors: Str,
+    address: Str<'_>,
+    certificate: Str<'_>,
+    anchors: Str<'_>,
     sign: SignFn,
     context: *mut core::ffi::c_void,
     out: *mut *mut Remote,
@@ -108,7 +114,7 @@ pub type OpenKeptFn = unsafe extern "C" fn(
 /// endpoint is called `endpoint`, each call waiting at most `within_ms`
 /// (0: what the node declared).
 pub type OpenLocalFn = unsafe extern "C" fn(
-    endpoint: Str,
+    endpoint: Str<'_>,
     within_ms: u32,
     out: *mut *mut Remote,
     report: *mut u8,
@@ -168,9 +174,9 @@ pub type WaitFn = unsafe extern "C" fn(
 pub type ActFn = unsafe extern "C" fn(
     remote: *const Remote,
     caller: u64,
-    node: Str,
+    node: Str<'_>,
     action: u32,
-    objects: Str,
+    objects: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -185,14 +191,14 @@ pub type FreeFn = unsafe extern "C" fn(remote: *mut Remote);
 /// `xmip_operate_serve_v2`: this process's node served at `listen`, each
 /// caller holding the role of the list naming it, one name a line.
 pub type ServeFn = unsafe extern "C" fn(
-    listen: Str,
-    certificate: Str,
-    key: Str,
-    anchors: Str,
-    observers: Str,
-    operators: Str,
-    developers: Str,
-    program: Str,
+    listen: Str<'_>,
+    certificate: Str<'_>,
+    key: Str<'_>,
+    anchors: Str<'_>,
+    observers: Str<'_>,
+    operators: Str<'_>,
+    developers: Str<'_>,
+    program: Str<'_>,
     out: *mut *mut Served,
     report: *mut u8,
     cap: usize,
@@ -203,11 +209,11 @@ pub type ServeFn = unsafe extern "C" fn(
 /// machine's local endpoint called `local`, each account holding the role
 /// of the list naming it.
 pub type ServeLocalFn = unsafe extern "C" fn(
-    local: Str,
-    observers: Str,
-    operators: Str,
-    developers: Str,
-    program: Str,
+    local: Str<'_>,
+    observers: Str<'_>,
+    operators: Str<'_>,
+    developers: Str<'_>,
+    program: Str<'_>,
     out: *mut *mut Served,
     report: *mut u8,
     cap: usize,
@@ -223,29 +229,29 @@ pub type ServedAddressFn = unsafe extern "C" fn(
 ) -> i32;
 
 /// `xmip_operate_post_v1`: what the listener answers from now.
-pub type PostFn = unsafe extern "C" fn(served: *const Served, publication: Str) -> i32;
+pub type PostFn = unsafe extern "C" fn(served: *const Served, publication: Str<'_>) -> i32;
 
 /// `xmip_operate_post_cluster_v1`: the cluster's publication the program
 /// gathered, what the listener answers the cluster's from now.
-pub type PostClusterFn = unsafe extern "C" fn(served: *const Served, publication: Str) -> i32;
+pub type PostClusterFn = unsafe extern "C" fn(served: *const Served, publication: Str<'_>) -> i32;
 
 /// `xmip_operate_serve_stop_v1`.
 pub type ServeStopFn = unsafe extern "C" fn(served: *mut Served);
 
 /// `xmip_security_role_named_v1`: the role a word names.
-pub type SecurityRoleNamedFn = unsafe extern "C" fn(word: Str, out: *mut i32) -> i32;
+pub type SecurityRoleNamedFn = unsafe extern "C" fn(word: Str<'_>, out: *mut i32) -> i32;
 
 /// `xmip_security_role_words_v1`: what a role is called and may do.
 pub type SecurityRoleWordsFn =
-    unsafe extern "C" fn(role: i32, out_word: *mut Str, out_description: *mut Str) -> i32;
+    unsafe extern "C" fn(role: i32, out_word: *mut Str<'_>, out_description: *mut Str<'_>) -> i32;
 
 /// `xmip_act_admitted_v1`: whether the caller a handle holds, holding a
 /// role, may act.
 pub type ActAdmittedFn = unsafe extern "C" fn(
     caller: u64,
     role: i32,
-    act: Str,
-    target: Str,
+    act: Str<'_>,
+    target: Str<'_>,
     said: *mut u8,
     cap: usize,
     said_len: *mut usize,
