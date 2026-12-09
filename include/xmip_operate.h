@@ -2464,13 +2464,18 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *   "rows":[{"name","citation","state"}],
  *   "requirement"?:{"name","citation","state","says",
  *     "behind":[{"kind":"location","side","name"} | {"kind":"stream","stream"}
- *               | {"kind":"setting","key","value"}],
+ *               | {"kind":"setting","key","value"} | {"kind":"record","record"}],
  *     "actions":[{"kind":"configure","setting","says"} | {"kind":"outside","says"}
  *                | {"kind":"not-yet-available","says"}]}
  *
- *         tally is each state, in the order evidence, gap, not applicable,
- *         with how many requirements are in it; state is evidence, gap or
- *         not applicable; requirement is there where row names one.
+ *         Its choices are Xmip's own regulations - GDPR, PDL, CLOUD Act,
+ *         e-Evidence, Data Act and AI Act, a name holding a space given as
+ *         it is - and any a module adds. tally is each state, in the order
+ *         evidence, gap, not applicable, with how many requirements are in
+ *         it; state is evidence, gap or not applicable; requirement is there
+ *         where row names one. A record behind it is a record of Xmip's own
+ *         that says what Xmip does whatever the configuration says, by its
+ *         name: ADR-0045.
  *         The Firewall Report's, which takes no parameter, its row a
  *         crossing, read at two levels - the cluster's nodes, with a tally
  *         of each state, and a row per crossing, each already in full - its
