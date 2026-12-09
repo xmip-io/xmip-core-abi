@@ -3012,8 +3012,10 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          declines are counted, never read, so each may
  *                          be an empty pair - and the query, {"pattern",
  *                          "location", "name" | "id" | "message", "sort",
- *                          "order"}, for Instances {"location",
- *                          "work_process", "instance", "sort", "order"};
+ *                          "order"}, for Instances {"location", "kind",
+ *                          "work_process", "instance", "sort", "order"} -
+ *                          kind work-process, receive-location or
+ *                          send-location, another refused;
  *                          out {"places":[...]}, each a place in the list
  *                          given, chosen and in order - for Event
  *                          subscriptions "unheard", the members not heard
@@ -3133,7 +3135,8 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
 #define XMIP_LIST_WORDS_ENTRYPOINT      "xmip_list_words_v1"
 
 /* ===================================================================== */
-/* 29. A Work Process's Instances, listed                                */
+/* 29. Instances, listed: a Work Process's, a Receive Location's, a     */
+/*     Send Location's                                                   */
 /* ===================================================================== */
 
 /*
@@ -3144,34 +3147,50 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * Orchestration in BizTalk. So it is aware via subscriptions, even when
  * running or not." So every surface lists the Instances of each Work
  * Process (ADR-0066, amendment 2026-11-25): which exist, each running,
- * waiting, failed, dismissed or completed, its own values, and its history
- * of Messages; and, beside them, the Messages that failed in its queue.
+ * waiting, failed, dismissed or completed, its own values, its path and its
+ * history of Messages; and, beside them, the Messages that failed in its
+ * queue. A Receive Location's Instances are listed beside them, each a
+ * Message it received, and a Send Location's, each a Journey it sent a
+ * Message on for its Send Port - the Location that sent it after any
+ * failover, since failover picks the Location and the operator asks where
+ * it went (ADR-0066, amendment 2026-12-09).
  *
- * A node's publication carries, for every Work Process it runs, the newest
- * twenty Instances it knows - read from the Ledger as it starts, then as its
- * own turns write them - and the oldest hundred of the Messages that failed
- * in its queue; a cluster's publication carries each node's.
+ * A node's publication carries, for every Work Process, Receive Location and
+ * Send Location it runs, the newest twenty Instances it knows - read from
+ * the Ledger as it starts, then as its own turns write them, a Receive
+ * Location's and a Send Location's read again each scan - and the oldest
+ * hundred of the Messages that failed in a Work Process's queue; a
+ * cluster's publication carries each node's.
  *
  * A list is JSON, written into out as UTF-8, its true byte length in out_len
  * whether or not it fit:
  *
- *   {"work_process_instances":[{"node","work_process","failed_count",
+ *   {"work_process_instances":[{"node","kind","kind_name","work_process",
+ *     "failed_count",
  *     "failed":[{"journey","sequence","reason"}],
  *     "instances":[{"instance","heading","heading_title","state",
  *                   "waits_for","until_unix_nanos","correlations",
  *                   "code","reason","failed_by","values",
  *                   "history":[{"at_unix_nanos","what","message","journey"}],
- *                   "earlier","turns","updated_unix_nanos",
+ *                   "earlier",
+ *                   "path":[{"step","node","definition","port",
+ *                            "message","journey","at_unix_nanos",
+ *                            "said"}],
+ *                   "path_shown","path_title","updated_unix_nanos",
  *                   "started_unix_nanos","stopped_unix_nanos",
  *                   "duration_nanos","duration"}]}]}
  *
- * node is the scope of the node that runs the Work Process and work_process
- * its configured name; failed_count how many Messages that failed wait in
+ * node is the scope of the node that runs the Definition; kind
+ * work-process, receive-location or send-location, and kind_name that as a
+ * person reads it - Work Process, Receive Location, Send Location - and
+ * work_process the Definition's configured name; failed_count how many
+ * Messages that failed wait in
  * its queue now, and failed the oldest of them, each its Journey's
  * identifier - the one an act names - its place in the queue and why.
  * instances are newest written first: instance its identifier, the Journey
- * of the Message that started it; heading what every surface heads it
- * with - its kind, Work Process, its Work Process's name, then its
+ * of the Message that started it - a Receive Location's the Message it
+ * received, a Send Location's the Journey it sent on; heading what every
+ * surface heads it with - its kind_name, its Definition's name, then its
  * identifier after a middle dot - and heading_title the tooltip beside it,
  * saying what each part is, which a text surface shows beside the heading
  * (ADR-0066, amendment 2026-12-08); state running, waiting, failed,
@@ -3184,8 +3203,16 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * empty where it has not failed; history the Messages it handled, oldest
  * first - what (started, arrived, due, made, published, failed, retried or
  * dismissed), the Message and the Journey of the turn - the newest
- * sixty-four, earlier how many came before them; turns how many it has
- * taken; updated_unix_nanos when Xmip Storage last wrote it;
+ * sixty-four, earlier how many came before them; path each step a Message
+ * of it took, oldest first - step received, work-processed or sent, the
+ * node that took it, the Definition - a send's Send Location, the one its
+ * Send Port's failover took - port a send's Send Port, the Message, the
+ * Journey (empty for a Message received), when, and said, the step in
+ * words, "received at OrdersIn on RX1", "sent by Billing through
+ * BillingHttps on TX3" - and path_shown each step's node by its name, "RX1 ›
+ * WP1 › TX3", and path_title each step's words joined the same way, the
+ * tooltip beside it (operate::surface::instance_path; ADR-0066, amendment
+ * 2026-12-09); updated_unix_nanos when Xmip Storage last wrote it;
  * started_unix_nanos when the Message that started it was handled,
  * stopped_unix_nanos when it handled its last Message once completed,
  * failed or dismissed, null while it runs or waits, and duration_nanos and
@@ -3193,11 +3220,13 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * every surface says it, "1m" (ADR-0066, amendment 2026-12-08).
  *
  * xmip_instances_v1 lists, for every node running in this process at or
- * beneath node (empty: every one), the Instances of its Work Process
- * work_process (empty: every one it runs), read from the Ledger - the
- * Process Instance table searched by the Work Process, newest written first
- * - at most most of each (0: a hundred), and the oldest most of the
- * Messages that failed in its queue. XMIP_OK; XMIP_E_MALFORMED when node or
+ * beneath node (empty: every one), the Instances of its Definition
+ * work_process - a Work Process, a Receive Location or a Send Location
+ * (empty: every one it runs) - read from the Ledger - the Process Instance
+ * table searched by the Work Process, the Journey Hop table by the Receive
+ * Location or the Send Location, newest written first - at most most of each
+ * (0: a hundred), and the oldest most of the Messages that failed in a
+ * Work Process's queue. XMIP_OK; XMIP_E_MALFORMED when node or
  * work_process is not UTF-8; XMIP_E_IO with the reason, opening FAILED,
  * when Xmip Storage did not answer.
  *
