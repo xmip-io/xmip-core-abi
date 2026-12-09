@@ -26,8 +26,8 @@ toml = "1.2.1"
 name = "conforming"
 crate-type = ["cdylib"]
 
-[lints.rust]
-# deny, not forbid. This is the crate that will eventually hold the `extern "C"`
-# vtable over include/xmip_module.h, and forbid cannot be lifted at the one call
-# site that legitimately needs it. Every use is expected to justify itself.
-unsafe_code = "deny"
+# The workspace's lints, whose unsafe_code is deny: the conforming module a
+# loader probes, examples/conforming.rs, lowers it with its reason, and
+# nothing else here may (test/Unsafe.Test.ps1).
+[lints]
+workspace = true
