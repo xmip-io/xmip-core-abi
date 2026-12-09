@@ -62,6 +62,10 @@ public sealed class OperateAbiTest
         "XMIP_TOPOLOGY_PATTERN_WORDS_ENTRYPOINT", OperateAbi.TopologyPatternWordsEntrypoint)]
     [InlineData(
         "XMIP_TOPOLOGY_RELATION_WORDS_ENTRYPOINT", OperateAbi.TopologyRelationWordsEntrypoint)]
+    [InlineData(
+        "XMIP_TOPOLOGY_PATTERN_MEANING_ENTRYPOINT", OperateAbi.TopologyPatternMeaningEntrypoint)]
+    [InlineData(
+        "XMIP_TOPOLOGY_RELATION_MEANING_ENTRYPOINT", OperateAbi.TopologyRelationMeaningEntrypoint)]
     [InlineData("XMIP_PUBLICATION_LAYOUT_ENTRYPOINT", OperateAbi.PublicationLayoutEntrypoint)]
     [InlineData("XMIP_CURVE_READ_ENTRYPOINT", OperateAbi.CurveReadEntrypoint)]
     [InlineData("XMIP_CURVE_POINTS_ENTRYPOINT", OperateAbi.CurvePointsEntrypoint)]
