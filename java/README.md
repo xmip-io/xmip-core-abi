@@ -11,7 +11,7 @@ them, the queue and the audit are the runtime's.
 | `EventSubscription` | `next(timeout, max)` drains; `close()` unsubscribes. |
 | `Event`, `Filter`, `Delivery` | The header's `XmipEvent`, `XmipEventFilter` and one drain, copied into Java; a `Delivery` carries who was not heard when it was drained, as the header's JSON (amendment 2026-10-02). |
 | `Action`, `Outcome` | `XmipAction` and `XmipOutcome` with the header's numbers. |
-| `EventException` | Any status other than `XMIP_OK`, with the sentence that refused it when a subscription is refused. |
+| `Answer` | What `load`, `subscribe`, `listen` and `publish` answer: `Answer.Given` with what the call gives, or `Answer.Refusal` with the status and, for a refused subscription, the sentence that refused it. An expected outcome is a value tested with a pattern, never an exception; a status the header does not give from a call is a defect and throws `IllegalStateException`. |
 
 ## Java 27
 
@@ -20,26 +20,37 @@ compiles with `--release 27`, the current JDK the estate installs
 (ADR-0021), and runs with `--enable-native-access=ALL-UNNAMED`, which grants
 the restricted methods it exists to call; javac's `restricted` lint is off
 for the same reason. It uses `Arena`, `Linker.nativeLinker`,
-`SymbolLookup.libraryLookup(Path, Arena)`, `MemorySegment.reinterpret`, `get`
-and `set` with a `ValueLayout`, `MemorySegment.copy` with byte arrays, and
-`allocate(size, alignment)`. The binding supports 64-bit platforms, where
-`size_t` is a Java `long`.
+`SymbolLookup.libraryLookup(Path, Arena)` and `findOrThrow` (23),
+`MemorySegment.reinterpret`, `elements`, `get` and `set` with a
+`ValueLayout`, and Java 27's `MemorySegment.getString(offset, charset,
+byteLength)` and `allocateFrom(string, charset, start, count)`, which read
+and write an `XmipStr`'s bytes with no terminator. The binding supports
+64-bit platforms, where `size_t` is a Java `long`.
 
 ## Use
 
 ```java
-try (Library xmip = Library.load(Path.of("xmip_core_operate.dll"));
-     EventSubscription subscription = xmip.subscribe("my-program", "/var/log/my-program",
-             new Filter(List.of(), List.of(Outcome.FAILURE), "xmip:///CL1", ""), 0)) {
-    subscription.next(Duration.ofSeconds(1), 64)
-            .ifPresent(delivery -> delivery.events().forEach(System.out::println));
+if (!(Library.load(Path.of("xmip_core_operate.dll")) instanceof Answer.Given(var loaded))) {
+    return;
+}
+try (Library xmip = loaded) {
+    Filter failures = new Filter(List.of(), List.of(Outcome.FAILURE), "xmip:///CL1", "");
+    switch (xmip.subscribe("my-program", "/var/log/my-program", failures, 0)) {
+        case Answer.Refusal(var status, var said) -> System.err.println(status + " " + said);
+        case Answer.Given(var subscription) -> {
+            try (subscription) {
+                subscription.next(Duration.ofSeconds(1), 64)
+                        .ifPresent(delivery -> delivery.events().forEach(System.out::println));
+            }
+        }
+    }
 }
 ```
 
 No argument names the subscriber: it is the account this process runs as,
 through the Parties of the node serving in the process (ADR-0019,
 amendment 2026-11-11); where no node serves, or no Party holds the account,
-`subscribe` and `listen` throw `EventException` with `XMIP_E_AUTH` and the
+`subscribe` and `listen` answer `Answer.Refusal` with `XMIP_E_AUTH` and the
 sentence. Only code in a node's own process can subscribe, and no export
 lets a node serve in a Java program's process yet, so the snippet above is
 refused there today (open problem 66). `listen` takes a `Consumer<Event>`

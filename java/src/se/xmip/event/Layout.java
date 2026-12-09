@@ -5,15 +5,14 @@ package se.xmip.event;
 
 import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.StructLayout;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,7 +48,8 @@ final class Layout {
         "journey", "message", "stream", "endpoint", "module", "artifact", "party"
     };
 
-    // The Event's offsets, looked up once: an Event is copied on every delivery.
+    // The offsets, looked up once: an Event is copied on every delivery.
+    private static final long LEN = at(STR, "len");
     private static final long ID = at(EVENT, "id");
     private static final long TYPE = at(EVENT, "type");
     private static final long TIME = at(EVENT, "time_unix_nanos");
@@ -75,26 +75,20 @@ final class Layout {
 
     /** The string an {@code XmipStr} at {@code offset} of {@code segment} borrows. */
     static String text(MemorySegment segment, long offset) {
-        long len = segment.get(JAVA_LONG, offset + 8);
+        long len = segment.get(JAVA_LONG, offset + LEN);
         if (len == 0) {
             return "";
         }
-        MemorySegment bytes = segment.get(ADDRESS, offset).reinterpret(len);
-        byte[] copy = new byte[Math.toIntExact(len)];
-        MemorySegment.copy(bytes, JAVA_BYTE, 0, copy, 0, copy.length);
-        return new String(copy, StandardCharsets.UTF_8);
+        return segment.get(ADDRESS, offset).reinterpret(len).getString(0, UTF_8, len);
     }
 
     /** Write {@code value} as an {@code XmipStr} at {@code offset}, its bytes in {@code arena}. */
     static void text(Arena arena, MemorySegment segment, long offset, String value) {
-        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        MemorySegment copy = MemorySegment.NULL;
-        if (bytes.length > 0) {
-            copy = arena.allocate(bytes.length, 1);
-            MemorySegment.copy(bytes, 0, copy, JAVA_BYTE, 0, bytes.length);
-        }
-        segment.set(ADDRESS, offset, copy);
-        segment.set(JAVA_LONG, offset + 8, bytes.length);
+        // The bytes alone, no terminator: an XmipStr is a pointer and a length.
+        MemorySegment bytes = value.isEmpty() ? MemorySegment.NULL
+                : arena.allocateFrom(value, UTF_8, 0, value.length());
+        segment.set(ADDRESS, offset, bytes);
+        segment.set(JAVA_LONG, offset + LEN, bytes.byteSize());
     }
 
     /** An {@code XmipStr} by value, for a downcall's argument. */
@@ -151,7 +145,7 @@ final class Layout {
         Map<String, String> diagnostics = event.diagnostics();
         MemorySegment pairs = MemorySegment.NULL;
         if (!diagnostics.isEmpty()) {
-            pairs = arena.allocate(STR.byteSize() * 2 * diagnostics.size(), 8);
+            pairs = arena.allocate(STR, 2L * diagnostics.size());
             long offset = 0;
             for (Map.Entry<String, String> pair : diagnostics.entrySet()) {
                 text(arena, pairs, offset, pair.getKey());
@@ -170,7 +164,7 @@ final class Layout {
         List<String> types = filter.types();
         MemorySegment list = MemorySegment.NULL;
         if (!types.isEmpty()) {
-            list = arena.allocate(STR.byteSize() * types.size(), 8);
+            list = arena.allocate(STR, types.size());
             for (int i = 0; i < types.size(); i++) {
                 text(arena, list, i * STR.byteSize(), types.get(i));
             }
@@ -178,13 +172,9 @@ final class Layout {
         wire.set(ADDRESS, at(FILTER, "types"), list);
         wire.set(JAVA_LONG, at(FILTER, "types_len"), types.size());
         List<Outcome> outcomes = filter.outcomes();
-        MemorySegment codes = MemorySegment.NULL;
-        if (!outcomes.isEmpty()) {
-            codes = arena.allocate(JAVA_INT.byteSize() * outcomes.size(), 4);
-            for (int i = 0; i < outcomes.size(); i++) {
-                codes.set(JAVA_INT, i * JAVA_INT.byteSize(), outcomes.get(i).code());
-            }
-        }
+        MemorySegment codes = outcomes.isEmpty() ? MemorySegment.NULL
+                : arena.allocateFrom(JAVA_INT,
+                        outcomes.stream().mapToInt(Outcome::code).toArray());
         wire.set(ADDRESS, at(FILTER, "outcomes"), codes);
         wire.set(JAVA_LONG, at(FILTER, "outcomes_len"), outcomes.size());
         text(arena, wire, at(FILTER, "scope"), filter.scope());

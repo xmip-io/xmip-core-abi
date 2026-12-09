@@ -98,7 +98,7 @@ typedef XmipStr XmipScope;
  */
 typedef enum {
     XMIP_HEALTH_FINE      = 0,
-    XMIP_HEALTH_PAUSED      = 1,
+    XMIP_HEALTH_PAUSED    = 1,
     XMIP_HEALTH_WORKING   = 2,
     XMIP_HEALTH_STRESSED  = 3,
     XMIP_HEALTH_EXHAUSTED = 4,
@@ -1022,7 +1022,7 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
 #define XMIP_EVENT_SOURCE_UNREGISTERED "The Xmip event source is not registered and registering it needs elevation once (Install-XmipPrerequisite does it), so this is written under the .NET Runtime source."
 
 /* ===================================================================== */
-/* 10. cluster.xmip, read, edited and sliced                  */
+/* 10. cluster.xmip, read, edited and sliced                             */
 /* ===================================================================== */
 
 /*
@@ -2853,7 +2853,7 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *   xmip_surface_standing_v1     {"connected","reason","gathers","declines"}:
  *                                whether its node answered when last asked
  *                                (a snapshot: whether its file is there),
- *                                why not, whether it follows its clusters
+ *                                why not, whether it follows its cluster's
  *                                gathered view, and why it declines every
  *                                act - a snapshot's words - empty where an
  *                                act is asked at a node's door, so a

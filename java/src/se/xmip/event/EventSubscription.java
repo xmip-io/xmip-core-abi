@@ -9,7 +9,6 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,9 +38,12 @@ public final class EventSubscription implements AutoCloseable {
     /**
      * Up to {@code max} Events, waiting up to {@code timeout} for the first;
      * empty when none arrived. The wait ends when an Event does, not on a
-     * timer. Throws {@link EventException} on a listening subscription.
+     * timer. A listening subscription is called back, never drained.
      */
     public Optional<Delivery> next(Duration timeout, int max) {
+        if (callback != null) {
+            throw new IllegalStateException("a listening subscription is never drained");
+        }
         MemorySegment live = live();
         int millis = (int) Math.min(timeout.toMillis(), 0xFFFF_FFFFL);
         synchronized (draining) {
@@ -50,18 +52,17 @@ public final class EventSubscription implements AutoCloseable {
                 return Optional.empty();
             }
             if (status != Library.OK) {
-                throw new EventException(status, "");
+                throw Library.unanswerable(status, Library.NEXT_ENTRYPOINT);
             }
             MemorySegment drained = batch.get(ADDRESS, 0);
             try {
                 long count = len.get(JAVA_LONG, 0);
-                long size = Layout.EVENT.byteSize();
-                MemorySegment first = events.get(ADDRESS, 0).reinterpret(count * size);
-                List<Event> copied = new ArrayList<>((int) count);
-                for (long i = 0; i < count; i++) {
-                    copied.add(Layout.event(first.asSlice(i * size)));
-                }
-                return Optional.of(new Delivery(List.copyOf(copied), refused.get(JAVA_LONG, 0),
+                List<Event> copied = events.get(ADDRESS, 0)
+                        .reinterpret(count * Layout.EVENT.byteSize())
+                        .elements(Layout.EVENT)
+                        .map(Layout::event)
+                        .toList();
+                return Optional.of(new Delivery(copied, refused.get(JAVA_LONG, 0),
                         library.batchUnheard(drained)));
             } finally {
                 library.batchFree(drained);

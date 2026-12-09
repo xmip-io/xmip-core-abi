@@ -22,7 +22,7 @@ is the conforming artifact a loader probe is tested against.
 Section 11's Events (ADR-0065) are `operate::event` in the Rust crate and are
 bound here for every language that subscribes in process: `c/` shows
 `xmip_operate.h` section 11 from C, with a loader header, an example and a
-test; `include/xmip_event.hpp` is a header-only C++17 wrapper whose
+test; `include/xmip_event.hpp` is a header-only C++23 wrapper whose
 subscriptions and batches release themselves; `java/` is the `se.xmip.event`
 package over the foreign function and memory API (Java 27; the API is final
 since Java 22); `python/xmip_event` binds it over ctypes (Python 3.15); and .NET's is

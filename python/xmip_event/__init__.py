@@ -10,20 +10,26 @@ runtime's. Events are copied out of the batch or callback they arrived in.
 
 A subscriber is the account this process runs as, resolved through the
 Parties of the node serving in the process, and no argument names it.
-Being in the process admits it to nothing: the program hands the
-hub its policy of who may subscribe (Library.authorize_by). Every drain says which members of the
-cluster are not heard now (Delivery.unheard), so nothing missing is silent.
-"""
+Being in the process admits it to nothing: the program hands the hub its
+policy of who may subscribe (Library.authorize_by). Every drain says which
+members of the cluster are not heard now (Delivery.unheard), so nothing
+missing is silent.
 
-from __future__ import annotations
+An expected outcome (not found, refused, invalid input) is a Refusal the
+caller tests, returned in place of what the call gives; an exception is only
+a defect or a caller's mistake.
+"""
 
 import ctypes
 import enum
+import functools
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Self
 
 __all__ = [
-    "Action", "Delivery", "Event", "EventError", "Filter", "Library", "Outcome",
+    "Action", "Decide", "Delivery", "Event", "Filter", "Library", "Outcome", "Refusal",
     "Subscription", "Unheard", "ENTRYPOINTS",
 ]
 
@@ -40,9 +46,17 @@ ENTRYPOINTS = {
     "UNHEARD": "xmip_event_unheard_v1",
 }
 
-#: XMIP_OK, XMIP_E_TIMEOUT: xmip_module.h section 3.
+#: XMIP_OK, XMIP_E_NOT_FOUND, XMIP_E_TIMEOUT: xmip_module.h section 3.
 OK = 0
+E_NOT_FOUND = -4
 E_TIMEOUT = -21
+
+#: The room the sentence that refused a subscription is given.
+_SAID = 512
+
+#: The program's policy of who may subscribe: (party, mechanism, value, scope,
+#: type) answered True (allow), False (deny) or None (no opinion).
+type Decide = Callable[[str, str, str, str, str], bool | None]
 
 
 class Action(enum.IntEnum):
@@ -66,15 +80,17 @@ class Outcome(enum.IntEnum):
     DISMISSAL = 7
 
 
-class EventError(Exception):
-    """A status other than XMIP_OK, with what the runtime said about it."""
+@dataclass(frozen=True, slots=True)
+class Refusal:
+    """The XmipStatus a call answered other than XMIP_OK, as xmip_module.h
+    section 3 numbers it, and the sentence the runtime said about it; empty
+    where it said none."""
 
-    def __init__(self, status: int, said: str = "") -> None:
-        super().__init__(said or f"Xmip status {status}")
-        self.status = status
+    status: int
+    said: str = ""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Event:
     """XmipEvent: references, never a payload. An empty id is minted and a
     time of 0 is now when published; every optional string is empty where
@@ -96,7 +112,7 @@ class Event:
     diagnostics: dict[str, str] = field(default_factory=dict)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Filter:
     """XmipEventFilter: every empty list or string is any."""
 
@@ -106,7 +122,7 @@ class Filter:
     party: str = ""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Unheard:
     """A member of the cluster a node does not hear now: its Events are not
     among any delivered until it is heard again. said is the one line every
@@ -119,11 +135,11 @@ class Unheard:
     said: str
 
 
-def _unheard(listed: list) -> list[Unheard]:
+def _unheard(listed: list[dict[str, object]]) -> list[Unheard]:
     return [Unheard(**entry) for entry in listed]
 
 
-@dataclass
+@dataclass(slots=True)
 class Delivery:
     """One drain: the Events, how many a full queue refused since the last,
     who is not heard now, and whether that changed since the last drain - a
@@ -182,7 +198,12 @@ _SHAPES = {
 }
 
 
-def _written(write) -> dict:
+def _unanswerable(status: int, name: str) -> RuntimeError:
+    """A status the header does not give from the call: a defect, never a refusal."""
+    return RuntimeError(f"Xmip status {status} is not an answer {ENTRYPOINTS[name]} gives")
+
+
+def _written(write: Callable[..., int], name: str) -> dict:
     """What a call that writes JSON into a buffer wrote, asked again with
     room where the first buffer was too small."""
     size = 4096
@@ -190,23 +211,28 @@ def _written(write) -> dict:
         out, length = ctypes.create_string_buffer(size), ctypes.c_size_t()
         status = write(out, size, ctypes.byref(length))
         if status != OK:
-            raise EventError(status)
+            raise _unanswerable(status, name)
         if length.value <= size:
-            return json.loads(out.raw[:length.value].decode("utf-8"))
+            return json.loads(out.raw[:length.value])
         size = length.value
 
 
 def _text(value: _Str) -> str:
-    return ctypes.string_at(value.ptr, value.len).decode("utf-8") if value.len else ""
+    """The string an XmipStr borrows, decoded straight from the runtime's memory."""
+    if not value.len:
+        return ""
+    return str(ctypes.memoryview_at(value.ptr, value.len, readonly=True), "utf-8")
 
 
 class _Keep:
     """Encoded strings kept alive for the call they are borrowed by."""
 
+    __slots__ = ("kept",)
+
     def __init__(self) -> None:
         self.kept: list[ctypes.c_char_p] = []
 
-    def str(self, text: str) -> _Str:
+    def borrow(self, text: str) -> _Str:
         if not text:
             return _Str(None, 0)
         # The pointer into the encoded bytes, read without a foreign call:
@@ -231,6 +257,8 @@ class Subscription:
     """A subscription the runtime holds, drained or listening. Closing it
     unsubscribes; for a listening one, once the callback in progress returned."""
 
+    __slots__ = ("_library", "_handle", "_callback")
+
     def __init__(self, library: Library, handle: ctypes.c_void_p, callback=None) -> None:
         self._library = library
         self._handle = handle
@@ -238,7 +266,12 @@ class Subscription:
 
     def next(self, timeout_ms: int, max: int = 64) -> Delivery | None:
         """Up to max Events, waiting up to timeout_ms for the first; None when
-        none arrived. The wait ends when an Event does, not on a timer."""
+        none arrived. The wait ends when an Event does, not on a timer. A
+        listening subscription is called back, never drained."""
+        if self._callback is not None:
+            raise RuntimeError("a listening subscription is never drained")
+        if not self._handle:
+            raise RuntimeError("unsubscribed")
         batch, events = ctypes.c_void_p(), ctypes.POINTER(_Event)()
         length, refused = ctypes.c_size_t(), ctypes.c_uint64()
         status = self._library._fn["NEXT"](
@@ -247,11 +280,11 @@ class Subscription:
         if status == E_TIMEOUT:
             return None
         if status != OK:
-            raise EventError(status)
+            raise _unanswerable(status, "NEXT")
         try:
             copied = [_copied(events[i]) for i in range(length.value)]
-            told = _written(lambda out, size, length_: self._library._fn["BATCH_UNHEARD"](
-                batch, out, size, length_))
+            told = _written(functools.partial(self._library._fn["BATCH_UNHEARD"], batch),
+                            "BATCH_UNHEARD")
             return Delivery(copied, refused.value, _unheard(told["unheard"]), told["changed"])
         finally:
             self._library._fn["BATCH_FREE"](batch)
@@ -263,7 +296,7 @@ class Subscription:
             self._handle = None
             self._callback = None
 
-    def __enter__(self) -> Subscription:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -273,44 +306,63 @@ class Subscription:
 class Library:
     """The runtime's library, loaded by path. Outlives every Subscription."""
 
-    def __init__(self, path: str) -> None:
-        self._dll = ctypes.CDLL(path)
-        self._fn = {}
+    __slots__ = ("_dll", "_fn", "_policies")
+
+    def __init__(self, dll: ctypes.CDLL, functions: dict) -> None:
+        """Library.load makes one; this keeps what it found."""
+        self._dll = dll
+        self._fn = functions
+        # Every policy handed, kept while the library lives: the hub may
+        # still ask one it read before the next was handed (open problem 66).
+        self._policies: list[_DECIDE] = []
+
+    @classmethod
+    def load(cls, path: str) -> Self | Refusal:
+        """Load the runtime's library at path: refused XMIP_E_NOT_FOUND where
+        it does not load or lacks a symbol."""
+        try:
+            dll = ctypes.CDLL(path)
+        except OSError:
+            # ctypes says a library that does not load by raising; the caller
+            # is told by a value.
+            return Refusal(E_NOT_FOUND, f"cannot load {path}")
+        functions = {}
         for name, (result, arguments) in _SHAPES.items():
-            try:
-                function = getattr(self._dll, ENTRYPOINTS[name])
-            except AttributeError:
-                raise EventError(-4, f"the library has no {ENTRYPOINTS[name]}") from None
+            function = getattr(dll, ENTRYPOINTS[name], None)
+            if function is None:
+                return Refusal(E_NOT_FOUND, f"the library has no {ENTRYPOINTS[name]}")
             function.restype, function.argtypes = result, arguments
-            self._fn[name] = function
+            functions[name] = function
+        return cls(dll, functions)
 
     def subscribe(self, program: str, directory: str, filter: Filter = Filter(),
-                  capacity: int = 0) -> Subscription:
+                  capacity: int = 0) -> Subscription | Refusal:
         """Subscribe to drain. program and directory say where it is audited
         (an empty directory: the capability decides). No argument names the
         subscriber: it is the account this process runs as, resolved through
         the Parties of the node serving in the process (ADR-0019, amendment
-        2026-11-11). Raises EventError with the sentence that refused it where
-        no node serves or no Party holds the account, or the gate refuses."""
-        return self._open(program, directory, filter, capacity, None)
+        2026-11-11). Refused XMIP_E_AUTH with the sentence that refused it
+        where no node serves or no Party holds the account, or the gate
+        refuses."""
+        return self._subscription(program, directory, filter, capacity, None)
 
-    def listen(self, program: str, directory: str, filter: Filter, callback,
-               capacity: int = 0) -> Subscription:
+    def listen(self, program: str, directory: str, filter: Filter,
+               callback: Callable[[Event], None],
+               capacity: int = 0) -> Subscription | Refusal:
         """Subscribe to have callback(event) called on a thread the runtime
         starts, one call at a time. An exception it raises is printed by
         ctypes and goes no further."""
         def called(_context, event):
             callback(_copied(event.contents))
-        return self._open(program, directory, filter, capacity, _CALLBACK(called))
+        return self._subscription(program, directory, filter, capacity, _CALLBACK(called))
 
-    def authorize_by(self, decide) -> None:
+    def authorize_by(self, decide: Decide | None) -> None:
         """Hand this process's hub decide as its policy of who may subscribe:
         decide(party, mechanism, value, scope, type) answers True (allow),
         False (deny) or None (no opinion), and nothing having an opinion is a
         refusal. It replaces the policy handed before; None hands none. An
         exception it raises is no opinion."""
         if decide is None:
-            self._decide = None
             status = self._fn["AUTHORIZE"](None, None)
         else:
             def asked(_context, party, mechanism, value, scope, kind):
@@ -320,18 +372,21 @@ class Library:
                 except Exception:  # Nothing may unwind into the runtime.
                     return 0
                 return {True: 1, False: -1}.get(said, 0)
-            self._decide = _DECIDE(asked)
-            status = self._fn["AUTHORIZE"](ctypes.cast(self._decide, _P), None)
+            handed = _DECIDE(asked)
+            self._policies.append(handed)
+            status = self._fn["AUTHORIZE"](ctypes.cast(handed, _P), None)
         if status != OK:
-            raise EventError(status)
+            raise _unanswerable(status, "AUTHORIZE")
 
     def unheard(self) -> list[Unheard]:
         """The members of the cluster this process's hub does not hear now:
         what a listening subscription, which is never drained, asks."""
-        return _unheard(_written(self._fn["UNHEARD"])["unheard"])
+        return _unheard(_written(self._fn["UNHEARD"], "UNHEARD")["unheard"])
 
-    def publish(self, event: Event) -> int:
-        """Hand event to every matching subscription; how many queues took it."""
+    def publish(self, event: Event) -> int | Refusal:
+        """Hand event to every matching subscription: how many queues took
+        it, or the refusal of an Event that is not one (XMIP_E_INVALID,
+        XMIP_E_MALFORMED)."""
         keep = _Keep()
         wire = _Event(time_unix_nanos=event.time_unix_nanos, action=int(event.action),
                       outcome=int(event.outcome))
@@ -340,39 +395,42 @@ class Library:
         for name in _SET:
             text = getattr(event, name)
             if text:
-                setattr(wire, name, keep.str(text))
+                setattr(wire, name, keep.borrow(text))
         if event.diagnostics:
-            pairs = [keep.str(text) for kv in event.diagnostics.items() for text in kv]
+            pairs = [keep.borrow(text) for kv in event.diagnostics.items() for text in kv]
             wire.diagnostics = (_Str * len(pairs))(*pairs)
             wire.diagnostics_len = len(pairs)
         delivered = ctypes.c_size_t()
         status = self._fn["PUBLISH"](ctypes.byref(wire), ctypes.byref(delivered))
         if status != OK:
-            raise EventError(status)
+            return Refusal(status)
         return delivered.value
 
-    def _open(self, program, directory, filter, capacity, callback):
+    def _subscription(self, program, directory, filter, capacity,
+                      callback) -> Subscription | Refusal:
         keep = _Keep()
-        types = [keep.str(text) for text in filter.types]
+        types = [keep.borrow(text) for text in filter.types]
         outcomes = [int(outcome) for outcome in filter.outcomes]
         wire = _Filter(
             types=(_Str * len(types))(*types), types_len=len(types),
             outcomes=(ctypes.c_int32 * len(outcomes))(*outcomes),
             outcomes_len=len(outcomes),
-            scope=keep.str(filter.scope), party=keep.str(filter.party),
+            scope=keep.borrow(filter.scope), party=keep.borrow(filter.party),
         )
         handle = ctypes.c_void_p()
-        said = ctypes.create_string_buffer(512)
+        said = ctypes.create_string_buffer(_SAID)
         said_len = ctypes.c_size_t()
-        who = (keep.str(program), keep.str(directory))
+        who = (keep.borrow(program), keep.borrow(directory))
         if callback is None:
             status = self._fn["SUBSCRIBE"](*who, ctypes.byref(wire), capacity,
-                                           ctypes.byref(handle), said, len(said),
+                                           ctypes.byref(handle), said, _SAID,
                                            ctypes.byref(said_len))
         else:
             status = self._fn["LISTEN"](*who, ctypes.byref(wire), capacity, callback, None,
-                                        ctypes.byref(handle), said, len(said),
+                                        ctypes.byref(handle), said, _SAID,
                                         ctypes.byref(said_len))
         if status != OK:
-            raise EventError(status, said.raw[:said_len.value].decode("utf-8", "replace"))
+            # said_len is the sentence's true length, whether or not it fit.
+            sentence = said.raw[:min(said_len.value, _SAID)]
+            return Refusal(status, sentence.decode("utf-8", "replace"))
         return Subscription(self, handle, callback)

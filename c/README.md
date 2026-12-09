@@ -27,15 +27,21 @@ wakes a waiting drain with no Event; a listening subscription asks
 #include "xmip_event_library.h"
 
 XmipEventLibrary xmip;
-xmip_event_library_open("xmip_core_operate.dll", &xmip);
+if (xmip_event_library_open("xmip_core_operate.dll", &xmip) != XMIP_OK) {
+    return 1;                              /* the library or a symbol is missing */
+}
 
-XmipEventFilter filter = {0};              /* every empty list is any */
-filter.scope = xmip_str("xmip:///CL1");
+/* every empty list is any */
+const XmipEventFilter filter = {.scope = xmip_str("xmip:///CL1")};
 XmipEventSubscription *subscription = NULL;
 uint8_t said[512];
 size_t said_len = 0;
-xmip.subscribe(xmip_str("my-program"), xmip_str("/var/log/my-program"), &filter, 0,
-               &subscription, said, sizeof said, &said_len);
+if (xmip.subscribe(xmip_str("my-program"), xmip_str("/var/log/my-program"), &filter, 0,
+                   &subscription, said, sizeof said, &said_len) != XMIP_OK) {
+    /* said_len is the sentence's true length, whether or not it fit */
+    said_len = xmip_written(said_len, sizeof said);
+    return 1;
+}
 
 XmipEventBatch *batch;
 const XmipEvent *events;
@@ -72,16 +78,20 @@ With the C compiler Rust's toolchain already requires (`prerequisite.toml`,
 in a Developer PowerShell for Visual Studio:
 
 ```powershell
-cl /nologo /std:c11 /O2 /I include /I c c/xmip_event_example.c /Fobuild/c/ /Febuild/c/xmip_event_example.exe
+cl /nologo /std:clatest /O2 /I include /I c c/xmip_event_example.c /Fobuild/c/ /Febuild/c/xmip_event_example.exe
 build/c/xmip_event_example.exe <runtime library> <audit directory>
 ```
 
 On Linux and macOS:
 
 ```sh
-cc -std=c11 -O2 -pthread -I include -I c c/xmip_event_example.c -o build/c/xmip_event_example
+cc -std=c2x -O2 -pthread -I include -I c c/xmip_event_example.c -o build/c/xmip_event_example
 build/c/xmip_event_example <runtime library> <audit directory>
 ```
+
+The binding is C23 in the part of it MSVC's C compiler takes (`/std:clatest`):
+attributes and empty initializers, not `nullptr` or `constexpr`. `-std=c2x`
+is the spelling GCC 13 and every later GCC and Clang accept.
 
 The first argument defaults to `XMIP_RUNTIME_LIBRARY`. The test and the other
 bindings' tests run from one command:

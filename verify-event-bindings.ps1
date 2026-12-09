@@ -117,9 +117,12 @@ function Invoke-XmipCompiler {
         standard, optimized, every warning in its own code an error.
 
         .DESCRIPTION
+        The binding's standard is C23 and C++23. cl takes C23 as
+        /std:clatest, in the part of it the C binding keeps to, and C++23 as
+        /std:c++23 from MSVC Build Tools 14.52; cc takes C23 as -std=c2x,
+        the spelling GCC 13 and every later GCC and Clang accept.
         /W4 is cl's -Wall -Wextra, /external:W0 leaves the system headers'
-        warnings out as cc does; C11's <stdatomic.h> still needs
-        /experimental:c11atomics, C++ /EHsc, and _CRT_SECURE_NO_WARNINGS
+        warnings out as cc does; C++ needs /EHsc, and _CRT_SECURE_NO_WARNINGS
         keeps the standard getenv from being an error.
     #>
     [CmdletBinding()]
@@ -144,14 +147,14 @@ function Invoke-XmipCompiler {
     [string[]] $paths = @('include') + $Include | ForEach-Object { $option, $_ }
     if (-not $IsWindows) {
         [string[]] $flags = @('-O2', '-Wall', '-Wextra', '-Werror', '-pthread')
-        [string] $standard = if ($c) { '-std=c11' } else { '-std=c++17' }
+        [string] $standard = if ($c) { '-std=c2x' } else { '-std=c++23' }
         [string] $compiler = if ($c) { 'cc' } else { 'c++' }
         & $compiler $standard @flags @paths $Source '-o' $output
         return
     }
     [string[]] $flags = @('/nologo', '/O2', '/W4', '/WX', '/external:anglebrackets',
         '/external:W0', '/D_CRT_SECURE_NO_WARNINGS')
-    $flags += if ($c) { '/std:c11', '/experimental:c11atomics' } else { '/std:c++17', '/EHsc' }
+    $flags += if ($c) { '/std:clatest' } else { '/std:c++23', '/EHsc' }
     [hashtable] $environment = Get-XmipCompilerEnvironment
     [hashtable] $saved = @{}
     foreach ($key in $environment.Keys) {
