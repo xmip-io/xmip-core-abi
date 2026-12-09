@@ -17,7 +17,9 @@ use serde::{Deserialize, Serialize};
 /// Name and version. The kind is deliberately absent — see the module note.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModuleIdentity {
+    /// What the Module is called: `file`.
     pub name: String,
+    /// Its own version, which the configuration pins.
     pub version: String,
 }
 
@@ -29,13 +31,21 @@ pub struct ModuleIdentity {
 #[serde(rename_all = "kebab-case")]
 #[non_exhaustive]
 pub enum ExecutionHostKind {
+    /// `native-rust`: Rust, compiled to a native library.
     NativeRust,
+    /// `dot-net`: an assembly the .NET runtime runs.
     DotNet,
+    /// `java`: classes a Java virtual machine runs.
     Java,
+    /// `python`: a script the Python interpreter runs.
     Python,
+    /// `c-abi`: a native library in any language, behind `xmip_module.h`.
     CAbi,
+    /// `go`: Go, compiled to native code.
     Go,
+    /// `power-shell`: a script PowerShell runs.
     PowerShell,
+    /// `bash`: a script Bash runs.
     Bash,
 }
 
@@ -128,16 +138,24 @@ impl From<Offline> for bool {
 /// One capability a Module claims, and the conditions it claims it under.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModuleCapability {
+    /// The capability claimed, as the manifest writes it: `transport:file`.
     pub capability: String,
+    /// What the implementation of it runs in.
     pub execution_host: ExecutionHostKind,
+    /// Whether it must run in a trusted Host Service: `trusted_required`.
     #[serde(rename = "trusted_required")]
     pub trusted: Trusted,
 }
 
+/// What a Module declares about itself, `[modules.manifest]` in a
+/// configuration: who it is, what it claims, where its code is, and its units.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModuleManifest {
+    /// Its name and version.
     pub identity: ModuleIdentity,
+    /// The capabilities it claims, each with the conditions it claims it under.
     pub capabilities: Vec<ModuleCapability>,
+    /// Where the loader finds its code.
     pub entrypoint: ModuleEntrypoint,
     /// That the module works offline, said explicitly. Its version, in
     /// `identity`, is what the configuration pins.
@@ -160,11 +178,16 @@ pub enum ModuleEntrypoint {
     /// A library opened in process, and the symbol it names, where it names
     /// one; the header allows only its own (`crate::XMIP_ENTRYPOINT`).
     Library {
+        /// The library's path: `library_path`.
         path: String,
+        /// The symbol it names: `symbol`; none where it names none.
         symbol: Option<String>,
     },
     /// An executable that runs beside the host.
-    Executable { path: String },
+    Executable {
+        /// The executable's path: `executable_path`.
+        path: String,
+    },
 }
 
 impl ModuleEntrypoint {
@@ -221,18 +244,29 @@ impl From<ModuleEntrypoint> for EntrypointTable {
     }
 }
 
+/// An Extension a Work Process needs: a utility capability, verified as a
+/// node starts and loaded only when an artifact references it
+/// (`terminology.md`, *Module, Handler and Extension*).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtensionManifest {
+    /// What the Extension is called.
     pub name: String,
+    /// Its version.
     pub version: String,
+    /// What it runs in.
     pub execution_host: ExecutionHostKind,
+    /// Where its code is, and what to call or run there.
     pub entrypoint: ExtensionEntrypoint,
+    /// The capabilities it requires, by name.
     pub required_capabilities: Vec<String>,
 }
 
+/// Where an Extension's code is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtensionEntrypoint {
+    /// The path to its code.
     pub path: String,
+    /// The symbol to call in a library or the command to run, where it names one.
     pub symbol_or_command: Option<String>,
 }
 
@@ -242,6 +276,7 @@ pub struct ExtensionEntrypoint {
 /// own trait, versioned on its own schedule, so `Transport` lives in the
 /// transport module and not in the binding crate.
 pub trait Module: Send + Sync {
+    /// What the Module declares about itself.
     fn manifest(&self) -> &ModuleManifest;
 }
 

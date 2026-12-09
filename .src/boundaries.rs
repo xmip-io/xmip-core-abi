@@ -13,11 +13,15 @@ pub const EXAMPLE_MODULE: &str = "xmip_core_transport_file";
 /// Both boundaries.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Boundaries {
+    /// The module boundary's version, `XMIP_ABI_VERSION`.
     pub module_version: u32,
+    /// The symbol a module library exports, `XMIP_ENTRYPOINT`.
     pub module_entrypoint: &'static str,
     /// How this platform names [`EXAMPLE_MODULE`]'s library.
     pub module_library_file_name: String,
+    /// The operator boundary's version, `XMIP_OPERATE_VERSION`, versioned apart.
     pub operate_version: u32,
+    /// The symbol a runtime exports for surfaces, `XMIP_OPERATE_ENTRYPOINT`.
     pub operate_entrypoint: &'static str,
 }
 

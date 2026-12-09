@@ -116,13 +116,15 @@ impl UnitCapability {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UnitSetting {
+    /// Its name, as a step entry's settings name it.
     pub name: String,
     /// `text`, `integer`, `boolean`, `duration`, `address`, `secret`,
     /// `choice` or `table`.
     pub kind: String,
-    /// An integer's least and most.
+    /// An integer's least.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minimum: Option<i64>,
+    /// An integer's most.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maximum: Option<i64>,
     /// A choice's words.
@@ -143,8 +145,11 @@ pub struct UnitSetting {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum UnitDefault {
+    /// A TOML string, as every kind but an integer and a boolean is written.
     Text(String),
+    /// A TOML integer.
     Integer(i64),
+    /// A TOML boolean.
     Boolean(bool),
 }
 

@@ -41,20 +41,32 @@ pub const PUBLICATION_EVENT_SUBSCRIPTIONS_ENTRYPOINT: &str =
 
 /// Header section 11, `XmipAction`: the stage whose action completed.
 pub mod action {
+    /// `XMIP_ACTION_RECEIVE`: a Receive action completed.
     pub const RECEIVE: i32 = 0;
+    /// `XMIP_ACTION_PROCESS`: a Process action completed.
     pub const PROCESS: i32 = 1;
+    /// `XMIP_ACTION_SEND`: a Send action completed.
     pub const SEND: i32 = 2;
 }
 
 /// Header section 11, `XmipOutcome`: how it ended.
 pub mod outcome {
+    /// `XMIP_OUTCOME_SUCCESS`: it did what it was asked.
     pub const SUCCESS: i32 = 0;
+    /// `XMIP_OUTCOME_FAILURE`: it could not, and said why.
     pub const FAILURE: i32 = 1;
+    /// `XMIP_OUTCOME_REJECTION`: a gate refused it: authentication, authorization, a contract.
     pub const REJECTION: i32 = 2;
+    /// `XMIP_OUTCOME_WAITING`: it waits for something outside it, a human or a correlated
+    /// Message.
     pub const WAITING: i32 = 3;
+    /// `XMIP_OUTCOME_PAUSE`: an operator paused it.
     pub const PAUSE: i32 = 4;
+    /// `XMIP_OUTCOME_TIMEOUT`: it ran out of time.
     pub const TIMEOUT: i32 = 5;
+    /// `XMIP_OUTCOME_EXHAUSTED_RETRIES`: the resilience guards gave up on it.
     pub const EXHAUSTED_RETRIES: i32 = 6;
+    /// `XMIP_OUTCOME_DISMISSAL`: an operator dismissed it.
     pub const DISMISSAL: i32 = 7;
 }
 
@@ -64,21 +76,35 @@ pub mod outcome {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct Event<'a> {
+    /// The Event's own UUID; a publish that leaves it empty has one minted.
     pub id: Str<'a>,
+    /// Its type, `type` in the header; a publish may not leave it empty.
     pub kind: Str<'a>,
+    /// When it happened; 0 in a publish is now.
     pub time_unix_nanos: i64,
+    /// The stage whose action completed, an [`action`] value.
     pub action: i32,
+    /// How it ended, an [`outcome`] value.
     pub outcome: i32,
+    /// Where it happened, a Xmip URI; a publish may not leave it empty.
     pub scope: Scope<'a>,
+    /// The Journey it belongs to; empty where none exists.
     pub journey: Str<'a>,
+    /// The Message it concerns, a reference, never the payload; empty for none.
     pub message: Str<'a>,
+    /// The Stream it concerns, a reference, never the payload; empty for none.
     pub stream: Str<'a>,
+    /// The Endpoint it happened at; empty for none.
     pub endpoint: Str<'a>,
+    /// The Module involved; empty for none.
     pub module: Str<'a>,
+    /// The artifact involved; empty for none.
     pub artifact: Str<'a>,
+    /// The UUID of the Party it is about; empty for none.
     pub party: Str<'a>,
     /// `diagnostics_len` strings, name then value.
     pub diagnostics: *const Str<'a>,
+    /// How many strings `diagnostics` holds; always even.
     pub diagnostics_len: usize,
 }
 
@@ -86,11 +112,17 @@ pub struct Event<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct EventFilter<'a> {
+    /// The Event types it takes, `types_len` of them.
     pub types: *const Str<'a>,
+    /// How many types `types` holds; 0 for any.
     pub types_len: usize,
+    /// The outcomes it takes, [`outcome`] values, `outcomes_len` of them.
     pub outcomes: *const i32,
+    /// How many outcomes `outcomes` holds; 0 for any.
     pub outcomes_len: usize,
+    /// The scope an Event must have happened at or beneath, a Xmip URI.
     pub scope: Scope<'a>,
+    /// The UUID of the Party an Event must be about.
     pub party: Str<'a>,
 }
 
@@ -170,8 +202,11 @@ pub type PublishFn =
 /// Header section 11, `XmipEventDecision`: what the hosting program's policy
 /// answers of one attempt to subscribe.
 pub mod decision {
+    /// `XMIP_EVENT_DENY`: the policy refuses the attempt.
     pub const DENY: i32 = -1;
+    /// `XMIP_EVENT_NO_OPINION`: the policy says nothing, which is a refusal until one allows.
     pub const NONE: i32 = 0;
+    /// `XMIP_EVENT_ALLOW`: the policy allows the attempt.
     pub const ALLOW: i32 = 1;
 }
 

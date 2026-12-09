@@ -34,6 +34,7 @@ pub struct ScopePlaced<'a> {
     pub label: Str<'a>,
     /// The records at and beneath it, worst first, by place.
     pub leaves: *const u32,
+    /// How many places `leaves` holds.
     pub leaves_len: usize,
     /// The record published at it itself, the last there, or -1.
     pub own: i64,
@@ -43,18 +44,27 @@ pub struct ScopePlaced<'a> {
     /// Its mood as its row says it: the rollup where records lie beneath
     /// it, else its worst record's; -1 where nothing is recorded.
     pub row_mood: i32,
+    /// 1 where it is a leaf of the tree, else 0.
     pub is_leaf: u8,
+    /// 1 where records lie beneath it, not only at it, else 0.
     pub is_container: u8,
+    /// 1 where a stage begins at it, else 0.
     pub begins_stage: u8,
     /// Bit k is set where figure k was published, k in [`figure`] order.
     pub published: u8,
     /// The stage it is on, its word; empty on none.
     pub stage: Str<'a>,
+    /// The Streams counted at and beneath it.
     pub streams: u64,
+    /// The Messages counted at and beneath it.
     pub messages: u64,
+    /// The Journeys counted at and beneath it.
     pub journeys: u64,
+    /// The bytes counted at and beneath it.
     pub bytes: u64,
+    /// The work items awaiting another attempt at and beneath it.
     pub retrying: u64,
+    /// The unsuccessful outcomes counted at and beneath it.
     pub failed: u64,
 }
 
@@ -63,12 +73,17 @@ pub struct ScopePlaced<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct ScopeIndexFacts<'a> {
+    /// The revision it was built with.
     pub revision: u64,
+    /// How many records it holds.
     pub leaves: usize,
+    /// How many scopes its tree holds.
     pub scopes: usize,
+    /// When its newest figure was observed.
     pub observed_unix_nanos: i64,
     /// 1 where `observed_unix_nanos` says anything.
     pub observed: u8,
+    /// Who published what it was built from, as the build said it.
     pub source: Str<'a>,
 }
 
@@ -77,12 +92,19 @@ pub struct ScopeIndexFacts<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Figures {
+    /// The Streams counted.
     pub streams: u64,
+    /// The Messages counted.
     pub messages: u64,
+    /// The Journeys counted.
     pub journeys: u64,
+    /// The bytes counted.
     pub bytes: u64,
+    /// The work items awaiting another attempt.
     pub retrying: u64,
+    /// The unsuccessful outcomes counted.
     pub failed: u64,
+    /// When the newest of them was observed; a sum keeps the newest.
     pub observed_unix_nanos: i64,
     /// Bit k is set where figure k was published, k in [`figure`] order.
     pub published: u8,
@@ -92,11 +114,17 @@ pub struct Figures {
 
 /// The bit of each figure in a `published` mask.
 pub mod figure {
+    /// `XMIP_FIGURE_STREAMS`: the Streams figure was published.
     pub const STREAMS: u8 = 1;
+    /// `XMIP_FIGURE_MESSAGES`: the Messages figure was published.
     pub const MESSAGES: u8 = 1 << 1;
+    /// `XMIP_FIGURE_JOURNEYS`: the Journeys figure was published.
     pub const JOURNEYS: u8 = 1 << 2;
+    /// `XMIP_FIGURE_BYTES`: the bytes figure was published.
     pub const BYTES: u8 = 1 << 3;
+    /// `XMIP_FIGURE_RETRYING`: the retrying figure was published.
     pub const RETRYING: u8 = 1 << 4;
+    /// `XMIP_FIGURE_FAILED`: the failed figure was published.
     pub const FAILED: u8 = 1 << 5;
 }
 
@@ -120,19 +148,33 @@ pub mod relative {
     pub const NAME: u32 = 3;
 }
 
+/// `XMIP_SCOPE_INDEX_BUILD_ENTRYPOINT`: an index built from records and counts.
 pub const SCOPE_INDEX_BUILD_ENTRYPOINT: &str = "xmip_scope_index_build_v1";
+/// `XMIP_SCOPE_INDEX_OF_PUBLICATION_ENTRYPOINT`: an index built from a read publication.
 pub const SCOPE_INDEX_OF_PUBLICATION_ENTRYPOINT: &str = "xmip_scope_index_of_publication_v1";
+/// `XMIP_SCOPE_INDEX_FREE_ENTRYPOINT`: an index released.
 pub const SCOPE_INDEX_FREE_ENTRYPOINT: &str = "xmip_scope_index_free_v1";
+/// `XMIP_SCOPE_INDEX_FACTS_ENTRYPOINT`: what an index is.
 pub const SCOPE_INDEX_FACTS_ENTRYPOINT: &str = "xmip_scope_index_facts_v1";
+/// `XMIP_SCOPE_INDEX_PLACED_ENTRYPOINT`: one scope as the index holds it.
 pub const SCOPE_INDEX_PLACED_ENTRYPOINT: &str = "xmip_scope_index_placed_v1";
+/// `XMIP_SCOPE_INDEX_CHILDREN_ENTRYPOINT`: the scopes directly beneath one, worst first.
 pub const SCOPE_INDEX_CHILDREN_ENTRYPOINT: &str = "xmip_scope_index_children_v1";
+/// `XMIP_SCOPE_INDEX_LIST_ENTRYPOINT`: one of the [`list`]s of scopes or names.
 pub const SCOPE_INDEX_LIST_ENTRYPOINT: &str = "xmip_scope_index_list_v1";
+/// `XMIP_SCOPE_INDEX_LABEL_ENTRYPOINT`: what a person reads a scope as.
 pub const SCOPE_INDEX_LABEL_ENTRYPOINT: &str = "xmip_scope_index_label_v1";
+/// `XMIP_SCOPE_INDEX_WORST_AT_STAGE_ENTRYPOINT`: the place of the worst record on a stage.
 pub const SCOPE_INDEX_WORST_AT_STAGE_ENTRYPOINT: &str = "xmip_scope_index_worst_at_stage_v1";
+/// `XMIP_SCOPE_INDEX_MEASURE_ENTRYPOINT`: one figure at a scope, as a measurement.
 pub const SCOPE_INDEX_MEASURE_ENTRYPOINT: &str = "xmip_scope_index_measure_v1";
+/// `XMIP_SCOPE_INDEX_CAPABILITIES_ENTRYPOINT`: what each node declared, as JSON.
 pub const SCOPE_INDEX_CAPABILITIES_ENTRYPOINT: &str = "xmip_scope_index_capabilities_v1";
+/// `XMIP_SCOPE_INDEX_SELECT_ENTRYPOINT`: what a pattern selects among the scopes, as JSON.
 pub const SCOPE_INDEX_SELECT_ENTRYPOINT: &str = "xmip_scope_index_select_v1";
+/// `XMIP_SCOPE_RELATIVE_ENTRYPOINT`: a scope's parent, its node's own scope or its name.
 pub const SCOPE_RELATIVE_ENTRYPOINT: &str = "xmip_scope_relative_v1";
+/// `XMIP_FIGURES_SUM_ENTRYPOINT`: figures summed.
 pub const FIGURES_SUM_ENTRYPOINT: &str = "xmip_figures_sum_v1";
 
 /// An index built from records and counts, each record keeping its place.

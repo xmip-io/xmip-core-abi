@@ -45,15 +45,23 @@ pub const XMIP_ENTRYPOINT: &str = "xmip_create_module_v1";
 /// the module's own version and carries no compatibility meaning for the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleDescriptor {
+    /// The boundary version the module was built against; the host takes only its own.
     pub abi_version: u32,
+    /// The provider part of the repository name: `saxon`.
     pub provider: String,
+    /// The module part, the capability the module serves: `transform`.
     pub module: String,
-    /// Empty only when the provider is `core`.
+    /// The standard part, `xslt`; empty only when the provider is `core`.
     pub standard: String,
+    /// The major trait version the module was built against; equal to the host's or refused.
     pub trait_major: u32,
+    /// The minor trait version the module was built against; at most the host's.
     pub trait_minor: u32,
+    /// The module's own major version, with no compatibility meaning for the host.
     pub module_major: u32,
+    /// The module's own minor version.
     pub module_minor: u32,
+    /// The module's own patch version.
     pub module_patch: u32,
 }
 
@@ -85,29 +93,51 @@ impl fmt::Display for ModuleDescriptor {
 #[non_exhaustive]
 pub enum Refusal {
     /// Built against another ABI version than this host speaks.
-    AbiVersion { descriptor: String, built: u32 },
+    AbiVersion {
+        /// The descriptor as it reads.
+        descriptor: String,
+        /// The ABI version it was built against.
+        built: u32,
+    },
     /// No provider or no module named.
-    Nameless { descriptor: String },
+    Nameless {
+        /// The descriptor as it reads.
+        descriptor: String,
+    },
     /// A provider other than `core` naming no standard.
-    NoStandard { descriptor: String },
+    NoStandard {
+        /// The descriptor as it reads.
+        descriptor: String,
+    },
     /// The trait of another capability than the one loading it.
     OtherTrait {
+        /// The descriptor as it reads.
         descriptor: String,
+        /// The capability whose trait it answers, its `module`.
         answers: String,
+        /// The capability loading it.
         loading: &'static str,
     },
     /// A trait generation apart from the one the host speaks.
     TraitMajor {
+        /// The descriptor as it reads.
         descriptor: String,
+        /// The `trait_major` it was built against.
         built: u32,
+        /// The capability loading it.
         loading: &'static str,
+        /// The `trait_major` the loading capability speaks.
         speaks: u32,
     },
     /// A table newer than the host can drive.
     TraitMinor {
+        /// The descriptor as it reads.
         descriptor: String,
+        /// The `trait_minor` it was built against.
         built: u32,
+        /// The capability loading it.
         loading: &'static str,
+        /// The highest `trait_minor` the loading capability drives.
         speaks: u32,
     },
 }
@@ -205,11 +235,14 @@ pub struct Expectation {
     /// `contract`, `transport`, `message`, `path` (ADR-0011, the second of
     /// the three name parts).
     pub module: &'static str,
+    /// The loading capability's trait generation; a module's must equal it.
     pub trait_major: u32,
+    /// The newest table the loading capability drives; a module's may not exceed it.
     pub trait_minor: u32,
 }
 
 impl Expectation {
+    /// What the capability `module` requires, at trait version `trait_major.trait_minor`.
     #[must_use]
     pub const fn new(module: &'static str, trait_major: u32, trait_minor: u32) -> Self {
         Self {

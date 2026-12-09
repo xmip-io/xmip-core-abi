@@ -29,32 +29,49 @@ pub use vtable::{
 
 /// Header section 3. `i32`, because that is what crosses the boundary.
 pub mod status {
+    /// `XMIP_OK`: the call did what it was asked.
     pub const OK: i32 = 0;
 
     // Caller error. The call was wrong; repeating it unchanged will fail again.
+    /// `XMIP_E_INVALID`: an argument outside its contract.
     pub const INVALID: i32 = -1;
+    /// `XMIP_E_UNSUPPORTED`: well formed, and not implemented here.
     pub const UNSUPPORTED: i32 = -2;
+    /// `XMIP_E_STATE`: the wrong lifecycle state for this call.
     pub const STATE: i32 = -3;
+    /// `XMIP_E_NOT_FOUND`: what the call names is not there.
     pub const NOT_FOUND: i32 = -4;
 
     // Data. The input is at fault, not the caller and not the environment.
+    /// `XMIP_E_MALFORMED`: not the standard it claims to be.
     pub const MALFORMED: i32 = -10;
+    /// `XMIP_E_CONTRACT`: well formed, and it violates the contract.
     pub const CONTRACT: i32 = -11;
+    /// `XMIP_E_TRUNCATED`: the stream ended in the middle of a structure.
     pub const TRUNCATED: i32 = -12;
 
     // Environment.
+    /// `XMIP_E_IO`: reading or writing failed below the module.
     pub const IO: i32 = -20;
+    /// `XMIP_E_TIMEOUT`: the time the call had ran out.
     pub const TIMEOUT: i32 = -21;
+    /// `XMIP_E_UNAVAILABLE`: the peer refused, or is down.
     pub const UNAVAILABLE: i32 = -22;
+    /// `XMIP_E_AUTH`: the peer refused who the call is, or what it may do.
     pub const AUTH: i32 = -23;
+    /// `XMIP_E_CAPACITY`: a quota, a limit or a resource is used up.
     pub const CAPACITY: i32 = -24;
 
     // Control.
+    /// `XMIP_E_CANCELLED`: the host asked for cancellation.
     pub const CANCELLED: i32 = -30;
+    /// `XMIP_E_AGAIN`: it would block; not a failure.
     pub const AGAIN: i32 = -31;
 
     // Terminal. The module instance is unusable and must be destroyed.
+    /// `XMIP_E_INTERNAL`: a defect in the module.
     pub const INTERNAL: i32 = -40;
+    /// `XMIP_E_PANIC`: a panic was caught at the boundary.
     pub const PANIC: i32 = -41;
 
     /// `XMIP_IS_RETRYABLE`. A property of the code, not of the call site.
@@ -81,7 +98,9 @@ pub mod status {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct Slice<'a> {
+    /// The first byte; null only when `len` is 0.
     pub ptr: *const u8,
+    /// How many bytes the range holds.
     pub len: usize,
     borrowed: PhantomData<&'a [u8]>,
 }
@@ -115,7 +134,9 @@ impl<'a> Slice<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct Str<'a> {
+    /// The first byte of the UTF-8 text; null only when `len` is 0.
     pub ptr: *const u8,
+    /// How many bytes the text holds; no terminating null follows them.
     pub len: usize,
     borrowed: PhantomData<&'a str>,
 }
@@ -161,14 +182,23 @@ impl<'a> Str<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct WireDescriptor<'a> {
+    /// The boundary version the module speaks, `XMIP_ABI_VERSION`.
     pub abi_version: u32,
+    /// The provider part of the repository name: `saxon` in `xmip-saxon-transform-xslt`.
     pub provider: Str<'a>,
+    /// The module part, the capability loading it: `transform` there.
     pub module: Str<'a>,
+    /// The standard part, `xslt` there; empty only when the provider is `core`.
     pub standard: Str<'a>,
+    /// The major trait version the module was built against, which the host must drive.
     pub trait_major: u32,
+    /// The minor trait version the module was built against.
     pub trait_minor: u32,
+    /// The module's own major version, with no compatibility meaning for the host.
     pub module_major: u32,
+    /// The module's own minor version.
     pub module_minor: u32,
+    /// The module's own patch version.
     pub module_patch: u32,
 }
 
@@ -178,8 +208,13 @@ pub struct WireDescriptor<'a> {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Host<'a> {
+    /// The boundary version the host speaks; a module that cannot support it answers
+    /// `UNSUPPORTED` from the entrypoint rather than failing later.
     pub abi_version: u32,
+    /// The host's own context, opaque to the module and handed back to each function below.
     pub ctx: *mut core::ffi::c_void,
+    /// Called by the module to log `message` under `target` at an `XmipLogLevel`, from 1
+    /// (error) to 5 (trace).
     pub log: Option<
         unsafe extern "C" fn(
             ctx: *mut core::ffi::c_void,
@@ -188,7 +223,11 @@ pub struct Host<'a> {
             message: Str<'_>,
         ),
     >,
+    /// Cooperative cancellation, called by the module: non-zero means unwind and answer
+    /// `CANCELLED`. Cheap enough to call in a read loop.
     pub cancelled: Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void) -> i32>,
+    /// Called by the module for the journey of the call in flight, for logs and audit;
+    /// empty when the module runs outside a journey.
     pub journey_id: Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void) -> Str<'a>>,
 }
 
@@ -198,10 +237,17 @@ pub struct Host<'a> {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Module<'a> {
+    /// What the module says it is; the host refuses one that is not well formed.
     pub descriptor: WireDescriptor<'a>,
+    /// Module-private, opaque to the host, and passed back to every function.
     pub state: *mut core::ffi::c_void,
+    /// The trait table `descriptor.module` names; the host selects its type by that name,
+    /// and a mismatch is refused at load, never cast.
     pub vtable: *const core::ffi::c_void,
+    /// Called by the host for the detail of the most recent failing call on this instance,
+    /// borrowed until the next call; empty is legal.
     pub last_error: Option<unsafe extern "C" fn(state: *mut core::ffi::c_void) -> Str<'a>>,
+    /// Called by the host to destroy the instance, the last call on `state`.
     pub destroy: Option<unsafe extern "C" fn(state: *mut core::ffi::c_void)>,
 }
 
@@ -216,9 +262,13 @@ pub type CreateModuleFn = unsafe extern "C" fn(host: *const Host<'_>, out: *mut 
 #[repr(C)]
 #[derive(Debug)]
 pub struct Buffer {
+    /// The bytes, the owner's until released.
     pub ptr: *mut u8,
+    /// How many bytes `ptr` holds.
     pub len: usize,
+    /// The side that allocated the bytes, handed back to `release`.
     pub owner: *mut core::ffi::c_void,
+    /// Called by the receiver to give the bytes back to `owner`; never `free()`.
     pub release:
         Option<unsafe extern "C" fn(owner: *mut core::ffi::c_void, ptr: *mut u8, len: usize)>,
 }
@@ -229,7 +279,10 @@ pub struct Buffer {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Reader {
+    /// The source's own context, handed back to `read`.
     pub ctx: *mut core::ffi::c_void,
+    /// Called by the consumer to fill `buf` with at most `len` bytes; answers the bytes
+    /// written, 0 at end of stream, or a negative status.
     pub read:
         Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, buf: *mut u8, len: usize) -> i64>,
 }
@@ -241,10 +294,15 @@ pub struct Reader {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Writer {
+    /// The sink's own context, handed back to `write` and `finish`.
     pub ctx: *mut core::ffi::c_void,
+    /// Called by the producer with `len` bytes; answers the bytes accepted or a negative
+    /// status, and the producer re-offers what was not accepted.
     pub write: Option<
         unsafe extern "C" fn(ctx: *mut core::ffi::c_void, buf: *const u8, len: usize) -> i64,
     >,
+    /// Called by the producer exactly once, the failure path included, with the outcome
+    /// so far; answers a status.
     pub finish: Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, outcome: i32) -> i32>,
 }
 

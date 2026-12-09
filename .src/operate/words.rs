@@ -79,15 +79,21 @@ pub mod phrase {
 
 /// What came of an act.
 pub mod outcome {
+    /// `XMIP_ACTED_TAKEN`: the export answered `OK`.
     pub const TAKEN: i32 = 0;
+    /// `XMIP_ACTED_ASKED`: the export answered `AGAIN`.
     pub const ASKED: i32 = 1;
+    /// `XMIP_ACTED_REFUSED`: the export answered any other status.
     pub const REFUSED: i32 = 2;
 }
 
 /// The sentences about a scope on a surface.
 pub mod sentence {
+    /// `XMIP_SENTENCE_NOTHING_AT`: `Nothing at <scope> (<source>).`
     pub const NOTHING_AT: i32 = 0;
+    /// `XMIP_SENTENCE_NOTHING_BENEATH`: the same sentence, of what lies beneath the scope.
     pub const NOTHING_BENEATH: i32 = 1;
+    /// `XMIP_SENTENCE_NOTHING_MEASURED`: the same sentence, of what is measured at the scope.
     pub const NOTHING_MEASURED: i32 = 2;
 }
 
@@ -101,8 +107,11 @@ pub mod text {
 
 /// A noun's list.
 pub mod list {
+    /// `XMIP_LIST_SUBSCRIPTIONS`: a node's Subscriptions.
     pub const SUBSCRIPTIONS: i32 = 0;
+    /// `XMIP_LIST_EVENT_SUBSCRIPTIONS`: a node's Event subscriptions.
     pub const EVENT_SUBSCRIPTIONS: i32 = 1;
+    /// `XMIP_LIST_DEAD_MESSAGES`: a node's Dead Message Queue entries.
     pub const DEAD_MESSAGES: i32 = 2;
     /// A Work Process's Instances (section 29).
     pub const INSTANCES: i32 = 3;
@@ -126,10 +135,15 @@ pub mod list_word {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct StatusMeaning<'a> {
+    /// 1 where the header defines the code, else 0.
     pub known: u8,
+    /// Its name in the header, `NotFound`; `unknown` where the header does not define it.
     pub name: Str<'a>,
+    /// One line of English an operator can read.
     pub meaning: Str<'a>,
+    /// 1 where trying again could succeed, else 0.
     pub retryable: u8,
+    /// 1 where the instance is finished and must be destroyed, else 0.
     pub terminal: u8,
 }
 
@@ -137,10 +151,15 @@ pub struct StatusMeaning<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct Boundaries<'a> {
+    /// The module boundary's version, `XMIP_ABI_VERSION`.
     pub module_version: u32,
+    /// The symbol a module library exports, `XMIP_ENTRYPOINT`.
     pub module_entrypoint: Str<'a>,
+    /// How this platform names a module's library.
     pub module_library_file_name: Str<'a>,
+    /// The operator boundary's version, `XMIP_OPERATE_VERSION`.
     pub operate_version: u32,
+    /// The symbol a runtime exports for surfaces, `XMIP_OPERATE_ENTRYPOINT`.
     pub operate_entrypoint: Str<'a>,
 }
 

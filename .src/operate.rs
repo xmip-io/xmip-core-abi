@@ -2,7 +2,7 @@
 //!
 //! ADR-0027. The module header is the boundary things plug *into*; this is the
 //! one that drives Xmip *from outside*, and its shape is opposite: a surface
-//! calls functions the runtime implements. It shares [`ffi::Str`] and the
+//! calls functions the runtime implements. It shares [`ffi::Str`](crate::ffi::Str) and the
 //! status codes with the module boundary and nothing above them, and it
 //! versions apart — [`XMIP_OPERATE_VERSION`] is not [`crate::XMIP_ABI_VERSION`].
 //!
@@ -38,12 +38,20 @@ pub type Scope<'a> = Str<'a>;
 /// (observability-model §6). The leaf moods in worsening order, then `HOLDING`,
 /// the rollup mood a parent shows when anything below it is not `FINE` (ADR-0041).
 pub mod health {
+    /// `XMIP_HEALTH_FINE`: results flowing.
     pub const FINE: i32 = 0;
+    /// `XMIP_HEALTH_PAUSED`: a deliberate hold; an operator is working on it.
     pub const PAUSED: i32 = 1;
+    /// `XMIP_HEALTH_WORKING`: handling the load.
     pub const WORKING: i32 = 2;
+    /// `XMIP_HEALTH_STRESSED`: strained; change the load.
     pub const STRESSED: i32 = 3;
+    /// `XMIP_HEALTH_EXHAUSTED`: spent; replace hardware.
     pub const EXHAUSTED: i32 = 4;
+    /// `XMIP_HEALTH_DONE`: blocked or failed, as by a certificate, a password or a missing
+    /// folder; a node that does not answer is `DONE` there.
     pub const DONE: i32 = 5;
+    /// `XMIP_HEALTH_HOLDING`: the rollup mood; something beneath is not `FINE`, so drill in.
     pub const HOLDING: i32 = 6;
 }
 
@@ -52,24 +60,44 @@ pub mod health {
 /// from a document's drop to its arrival and what Xmip Storage keeps and
 /// how fast it grows (ADR-0072, amendment 2026-12-09).
 pub mod counted {
+    /// `XMIP_COUNTED_STREAMS`: Streams, as a Receive Location takes them.
     pub const STREAMS: i32 = 1;
+    /// `XMIP_COUNTED_MESSAGES`: Messages, as a Send Location sends them.
     pub const MESSAGES: i32 = 2;
+    /// `XMIP_COUNTED_JOURNEYS`: Journeys, as a Work Process runs them.
     pub const JOURNEYS: i32 = 3;
+    /// `XMIP_COUNTED_BYTES`: bytes, its own unit where the others are counts.
     pub const BYTES: i32 = 4;
+    /// `XMIP_COUNTED_RETRYING`: the work items now awaiting another attempt.
     pub const RETRYING: i32 = 5;
+    /// `XMIP_COUNTED_FAILED`: the unsuccessful outcomes over the window.
     pub const FAILED: i32 = 6;
+    /// `XMIP_COUNTED_THREADS`: a pool's threads, a level.
     pub const THREADS: i32 = 7;
+    /// `XMIP_COUNTED_THREADS_MOST`: the most threads that pool may run.
     pub const THREADS_MOST: i32 = 8;
+    /// `XMIP_COUNTED_PLACES`: the places held, a level.
     pub const PLACES: i32 = 9;
+    /// `XMIP_COUNTED_PLACES_MOST`: the most places that may be held.
     pub const PLACES_MOST: i32 = 10;
+    /// `XMIP_COUNTED_HELD_BYTES`: the bytes a byte budget holds, a level.
     pub const HELD_BYTES: i32 = 11;
+    /// `XMIP_COUNTED_HELD_BYTES_MOST`: the most bytes that budget may hold.
     pub const HELD_BYTES_MOST: i32 = 12;
+    /// `XMIP_COUNTED_WAITING`: the work waiting for room, a level.
     pub const WAITING: i32 = 13;
+    /// `XMIP_COUNTED_WAITED_MS`: how long the longest waiting has waited, in milliseconds.
     pub const WAITED_MS: i32 = 14;
+    /// `XMIP_COUNTED_SYNC_US`: the Ledger's last sync, in microseconds.
     pub const SYNC_US: i32 = 15;
+    /// `XMIP_COUNTED_ROOM_BYTES`: the room left where Xmip Storage keeps its files, in bytes.
     pub const ROOM_BYTES: i32 = 16;
+    /// `XMIP_COUNTED_LATENCY_US`: the median time from a document's drop to its arrival
+    /// where a Send Port sent it, in microseconds, published at the Port.
     pub const LATENCY_US: i32 = 17;
+    /// `XMIP_COUNTED_STORED_BYTES`: the bytes the node's own Xmip Storage keeps in its files.
     pub const STORED_BYTES: i32 = 18;
+    /// `XMIP_COUNTED_GROWTH_BYTES_PER_HOUR`: how fast those bytes grew since the node started.
     pub const GROWTH_BYTES_PER_HOUR: i32 = 19;
 }
 
@@ -92,11 +120,15 @@ pub mod counted {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct HealthEntry<'a> {
+    /// The scope whose health this is.
     pub scope: Scope<'a>,
+    /// Its mood, a [`health`] value.
     pub health: i32,
     /// How far from healthy, 0 to 100, shading the color. Paused is 30.
     pub severity: u8,
+    /// The one line an operator reads first; may be empty only for `FINE`.
     pub evidence: Str<'a>,
+    /// When the runtime took the snapshot, not when the surface asked, so staleness shows.
     pub observed_unix_nanos: i64,
 }
 
@@ -106,11 +138,17 @@ pub struct HealthEntry<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct Measurement<'a> {
+    /// The scope measured; a cluster's or a node's figure is the sum beneath it.
     pub scope: Scope<'a>,
+    /// What was counted, a [`counted`] value.
     pub counted: i32,
+    /// The count, the bytes or the level.
     pub value: u64,
+    /// When the window the value covers began.
     pub window_start_unix_nanos: i64,
+    /// When that window ended.
     pub window_end_unix_nanos: i64,
+    /// When the runtime took it, so staleness shows.
     pub observed_unix_nanos: i64,
 }
 
@@ -148,12 +186,19 @@ pub type DestroyFn = unsafe extern "C" fn(ctx: *mut c_void);
 #[repr(C)]
 #[derive(Debug)]
 pub struct Operate {
+    /// The operator boundary's version the runtime filled the table for.
     pub abi_version: u32,
+    /// The runtime's own context, handed back to every function in the table.
     pub ctx: *mut c_void,
+    /// Health for a scope and everything beneath it, worst first.
     pub health: Option<HealthFn>,
+    /// Measurements for a scope, one per counted kind that has a value.
     pub measure: Option<MeasureFn>,
+    /// Pauses everything at and beneath a scope; `NOT_FOUND` when it names nothing.
     pub pause: Option<PauseFn>,
+    /// Puts back what a pause held.
     pub resume: Option<ResumeFn>,
+    /// Releases the table; nothing borrowed from it is valid after.
     pub destroy: Option<DestroyFn>,
 }
 
@@ -182,184 +227,6 @@ pub type ValidateFn = unsafe extern "C" fn(
     out_len: *mut usize,
 ) -> i32;
 
-/// Header section 7: the rules a surface calls instead of keeping its own.
-/// Each is a separate optional symbol the runtime exports, a thin forwarder
-/// into the crate that owns the rule; none reads the snapshot.
-pub mod rule {
-    use super::{HealthEntry, Scope};
-    use crate::ffi::Str;
-
-    /// `node::Scope::contains`.
-    pub const SCOPE_CONTAINS_ENTRYPOINT: &str = "xmip_scope_contains_v1";
-    /// `node::wildcard::matches`.
-    pub const SCOPE_MATCHES_ENTRYPOINT: &str = "xmip_scope_matches_v1";
-    /// `node::Scope::segments`.
-    pub const SCOPE_PARTS_ENTRYPOINT: &str = "xmip_scope_parts_v1";
-    /// `node::Scope::node` and `node::Scope::stage`.
-    pub const SCOPE_NODE_ENTRYPOINT: &str = "xmip_scope_node_v1";
-    /// `node::Stage::WORDS`.
-    pub const STAGE_WORDS_ENTRYPOINT: &str = "xmip_stage_words_v1";
-    /// `node::NodeRole::WORDS`.
-    pub const ROLE_WORDS_ENTRYPOINT: &str = "xmip_role_words_v1";
-    /// `node::NodeRole::declared`.
-    pub const ROLE_DECLARED_ENTRYPOINT: &str = "xmip_role_declared_v1";
-    /// `node::NodeRole::stages`.
-    pub const ROLE_STAGES_ENTRYPOINT: &str = "xmip_role_stages_v1";
-    /// `node::NodeRole::purpose`.
-    pub const ROLE_PURPOSE_ENTRYPOINT: &str = "xmip_role_purpose_v1";
-    /// `observe::Health::word`.
-    pub const HEALTH_WORD_ENTRYPOINT: &str = "xmip_health_word_v1";
-    /// `observe::Health::color`.
-    pub const HEALTH_COLOR_ENTRYPOINT: &str = "xmip_health_color_v1";
-    /// `observe::Health::meaning`: what a mood means.
-    pub const HEALTH_MEANING_ENTRYPOINT: &str = "xmip_health_meaning_v1";
-    /// `observe::Health::named`.
-    pub const HEALTH_NAMED_ENTRYPOINT: &str = "xmip_health_named_v1";
-    /// `observe::Standing::worst_first`.
-    pub const HEALTH_ORDER_ENTRYPOINT: &str = "xmip_health_order_v1";
-    /// `observe::Health::rolled`.
-    pub const HEALTH_ROLLED_ENTRYPOINT: &str = "xmip_health_rolled_v1";
-    /// `observe::Counted::word`.
-    pub const COUNTED_WORD_ENTRYPOINT: &str = "xmip_counted_word_v1";
-    /// `observe::Figure::of`'s description: what a figure means.
-    pub const COUNTED_MEANING_ENTRYPOINT: &str = "xmip_counted_meaning_v1";
-    /// `observe::Counted::at`.
-    pub const STAGE_COUNTED_ENTRYPOINT: &str = "xmip_stage_counted_v1";
-    /// `node::Stage::pausable`.
-    pub const STAGE_PAUSABLE_ENTRYPOINT: &str = "xmip_stage_pausable_v1";
-    /// `node::Stage::location`.
-    pub const STAGE_LOCATION_ENTRYPOINT: &str = "xmip_stage_location_v1";
-    /// `node::Stage::title`.
-    pub const STAGE_TITLE_ENTRYPOINT: &str = "xmip_stage_title_v1";
-    /// `observe::capability::declared`.
-    pub const CAPABILITY_PUBLISHED_ENTRYPOINT: &str = "xmip_capability_published_v1";
-    /// `node::Capability::from_entry`.
-    pub const CAPABILITY_ENTRY_ENTRYPOINT: &str = "xmip_capability_entry_v1";
-
-    /// Whether `candidate` is `scope` or beneath it; `out_contains` 1 or 0.
-    pub type ScopeContainsFn =
-        unsafe extern "C" fn(scope: Scope<'_>, candidate: Scope<'_>, out_contains: *mut u8) -> i32;
-
-    /// Whether `candidate` is what `pattern` names by the one wildcard;
-    /// `out_matches` 1 or 0.
-    pub type ScopeMatchesFn =
-        unsafe extern "C" fn(candidate: Scope<'_>, pattern: Str<'_>, out_matches: *mut u8) -> i32;
-
-    /// A scope's segments, borrowed from `scope`, in the fill shape.
-    pub type ScopePartsFn = for<'a> unsafe extern "C" fn(
-        scope: Scope<'a>,
-        out: *mut Str<'a>,
-        cap: usize,
-        out_len: *mut usize,
-    ) -> i32;
-
-    /// The node a scope is on (borrowed from `scope`) and its stage there
-    /// (static), each empty where there is none.
-    pub type ScopeNodeFn = for<'a> unsafe extern "C" fn(
-        scope: Scope<'a>,
-        out_node: *mut Str<'a>,
-        out_stage: *mut Str<'static>,
-    ) -> i32;
-
-    /// The stage words, static, in the fill shape.
-    pub type StageWordsFn =
-        unsafe extern "C" fn(out: *mut Str<'static>, cap: usize, out_len: *mut usize) -> i32;
-
-    /// The role words, static, in the fill shape.
-    pub type RoleWordsFn =
-        unsafe extern "C" fn(out: *mut Str<'static>, cap: usize, out_len: *mut usize) -> i32;
-
-    /// A declaration's roles, or its refusal written as UTF-8.
-    pub type RoleDeclaredFn = unsafe extern "C" fn(
-        declared: Str<'_>,
-        roles: *mut Str<'static>,
-        cap: usize,
-        out_len: *mut usize,
-        refusal: *mut u8,
-        refusal_cap: usize,
-        refusal_len: *mut usize,
-    ) -> i32;
-
-    /// The stages a role serves, static, in the fill shape.
-    pub type RoleStagesFn = unsafe extern "C" fn(
-        role: Str<'_>,
-        out: *mut Str<'static>,
-        cap: usize,
-        out_len: *mut usize,
-    ) -> i32;
-
-    /// What a node declaring `declared` is for, or the refusal, written as
-    /// UTF-8, its true length in `out_len`.
-    pub type RolePurposeFn = unsafe extern "C" fn(
-        declared: Str<'_>,
-        out: *mut u8,
-        cap: usize,
-        out_len: *mut usize,
-    ) -> i32;
-
-    /// A mood's word or color name, static.
-    pub type HealthTextFn = unsafe extern "C" fn(health: i32, out: *mut Str<'static>) -> i32;
-
-    /// The mood a word names.
-    pub type HealthNamedFn = unsafe extern "C" fn(word: Str<'_>, out: *mut i32) -> i32;
-
-    /// Many entries worst first, as their positions.
-    pub type HealthOrderFn = unsafe extern "C" fn(
-        entries: *const HealthEntry<'_>,
-        len: usize,
-        out_order: *mut usize,
-    ) -> i32;
-
-    /// What a parent shows over a mood: Fine or Holding.
-    pub type HealthRolledFn = unsafe extern "C" fn(health: i32, out: *mut i32) -> i32;
-
-    /// A counted kind's word or its figure's meaning, static.
-    pub type CountedTextFn = unsafe extern "C" fn(counted: i32, out: *mut Str<'static>) -> i32;
-
-    /// The kind a stage counts.
-    pub type StageCountedFn = unsafe extern "C" fn(stage: Str<'_>, out: *mut i32) -> i32;
-
-    /// Whether a stage may be paused; `out` 1 or 0.
-    pub type StagePausableFn = unsafe extern "C" fn(stage: Str<'_>, out: *mut u8) -> i32;
-
-    /// What a thing at a stage is called, static.
-    pub type StageLocationFn = unsafe extern "C" fn(stage: Str<'_>, out: *mut Str<'static>) -> i32;
-
-    /// A stage's title, what a person reads, static.
-    pub type StageTitleFn = unsafe extern "C" fn(stage: Str<'_>, out: *mut Str<'static>) -> i32;
-
-    /// The capability a node published: its name (borrowed from `scope`),
-    /// its roles, its Node capabilities (borrowed from `evidence`), or its
-    /// refusal.
-    pub type CapabilityPublishedFn = for<'a, 'e> unsafe extern "C" fn(
-        scope: Scope<'a>,
-        evidence: Str<'e>,
-        out_node: *mut Str<'a>,
-        roles: *mut Str<'static>,
-        cap: usize,
-        out_len: *mut usize,
-        capabilities: *mut Str<'e>,
-        capabilities_cap: usize,
-        capabilities_len: *mut usize,
-        refusal: *mut u8,
-        refusal_cap: usize,
-        refusal_len: *mut usize,
-    ) -> i32;
-
-    /// A run's entry for a node: its name (borrowed from `entry`), its
-    /// roles, or its refusal.
-    pub type CapabilityEntryFn = for<'a> unsafe extern "C" fn(
-        entry: Str<'a>,
-        out_node: *mut Str<'a>,
-        roles: *mut Str<'static>,
-        cap: usize,
-        out_len: *mut usize,
-        refusal: *mut u8,
-        refusal_cap: usize,
-        refusal_len: *mut usize,
-    ) -> i32;
-}
-
 pub mod action;
 pub mod audit;
 pub mod catalogue;
@@ -374,6 +241,7 @@ pub mod process;
 pub mod publication;
 pub mod remote;
 pub mod report;
+pub mod rule;
 pub mod scope_index;
 pub mod secret;
 pub mod subscription;

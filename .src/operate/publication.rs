@@ -11,6 +11,10 @@ use core::marker::{PhantomData, PhantomPinned};
 use super::{HealthEntry, Measurement, Scope};
 use crate::ffi::Str;
 
+mod topology;
+
+pub use topology::{band, column, kind, origin, pattern, relation};
+
 /// `observe::Publication::read`, into a handle.
 pub const READ_ENTRYPOINT: &str = "xmip_publication_read_v1";
 /// Release a handle.
@@ -56,80 +60,18 @@ pub const CURVE_POINTS_ENTRYPOINT: &str = "xmip_curve_points_v1";
 /// Release a curve's handle.
 pub const CURVE_FREE_ENTRYPOINT: &str = "xmip_curve_free_v1";
 
-/// Header section 8, `XmipTopologyKind`, as it crosses.
-pub mod kind {
-    pub const COMPUTER: i32 = 0;
-    pub const SERVER: i32 = 1;
-    pub const VIRTUAL_MACHINE: i32 = 2;
-    pub const GATEWAY: i32 = 3;
-    pub const APPLIANCE: i32 = 4;
-    pub const SERVICE: i32 = 5;
-    pub const PROCESS: i32 = 6;
-    pub const INTERFACE: i32 = 7;
-    pub const PORT: i32 = 8;
-    pub const PROTOCOL: i32 = 9;
-    pub const LOCATION: i32 = 10;
-    pub const CLUSTER: i32 = 11;
-    pub const NODE: i32 = 12;
-    pub const STAGE: i32 = 13;
-    pub const ENDPOINT: i32 = 14;
-    pub const PARTY: i32 = 15;
-}
-
-/// Header section 8, `XmipTopologyOrigin`, as it crosses.
-pub mod origin {
-    pub const CONFIGURED: i32 = 0;
-    pub const OBSERVED: i32 = 1;
-    pub const BOTH: i32 = 2;
-}
-
-/// Header section 8, `XmipCommunicationPattern`, as it crosses.
-pub mod pattern {
-    pub const REQUEST_RESPONSE: i32 = 0;
-    pub const SEND_RECEIVE: i32 = 1;
-    pub const PUBLISH_CONSUME: i32 = 2;
-    pub const STREAMING: i32 = 3;
-    pub const FIRE_AND_FORGET: i32 = 4;
-    pub const SESSION: i32 = 5;
-    pub const RETRY: i32 = 6;
-}
-
-/// Header section 8, `XmipTopologyRelation`, as it crosses.
-pub mod relation {
-    pub const WRITES_INTO: i32 = 0;
-    pub const HANDS_WORK_TO: i32 = 1;
-    pub const COPIES_TO: i32 = 2;
-    pub const OPERATES: i32 = 3;
-    pub const MONITORS: i32 = 4;
-    pub const OPERATES_AND_MONITORS: i32 = 5;
-    pub const TRAFFIC: i32 = 6;
-}
-
-/// Header section 8, `XmipTopologyBand`, as it crosses.
-pub mod band {
-    pub const OPERATION: i32 = 0;
-    pub const PATH: i32 = 1;
-    pub const COMBINED: i32 = 2;
-    pub const STORAGE: i32 = 3;
-    pub const INSIDE: i32 = 4;
-}
-
-/// Header section 8, `XmipTopologyColumn`, as it crosses.
-pub mod column {
-    pub const TX_PARTY: i32 = 0;
-    pub const RECEIVING: i32 = 1;
-    pub const WORK_PROCESSING: i32 = 2;
-    pub const SENDING: i32 = 3;
-    pub const RX_PARTY: i32 = 4;
-    pub const SPANNING: i32 = 5;
-}
-
 /// Header section 8, `XmipRunList`, as it crosses.
 pub mod run_list {
+    /// `XMIP_RUN_TESTS`: the tests that run, by the names a person asks for them.
     pub const TESTS: u32 = 0;
+    /// `XMIP_RUN_NODES`: the nodes in the run.
     pub const NODES: u32 = 1;
+    /// `XMIP_RUN_ROLES`: each node's roles, `<node>=receiving+sending`.
     pub const ROLES: u32 = 2;
+    /// `XMIP_RUN_CAPABILITIES`: each node's Node capabilities, `<node>=online+erp-direct`.
     pub const CAPABILITIES: u32 = 3;
+    /// `XMIP_RUN_REAL`: the nodes on machines of their own, never spawned; the rest are
+    /// simulated.
     pub const REAL: u32 = 4;
 }
 
@@ -156,15 +98,25 @@ pub struct Curve {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct PublicationHead<'a> {
+    /// Who published it, in the publisher's words.
     pub source: Str<'a>,
+    /// The scope it publishes at: a node's, or a roll's cluster.
     pub node: Scope<'a>,
+    /// 1 when the publication says a run, 0 when it does not.
     pub has_run: u8,
+    /// The run's cluster; empty without a run.
     pub cluster: Str<'a>,
+    /// The name of the run's stress level; empty without a run.
     pub stress: Str<'a>,
+    /// 1 when the publication says a topology, 0 when it does not.
     pub has_topology: u8,
+    /// Who drew the topology; empty without one.
     pub topology_source: Str<'a>,
+    /// When the topology was observed.
     pub topology_observed_unix_nanos: i64,
+    /// The short name the cluster's file declares; empty where the publisher does not say.
     pub short_name: Str<'a>,
+    /// The cluster's file; empty where the publisher does not say.
     pub cluster_file: Str<'a>,
 }
 
@@ -172,18 +124,26 @@ pub struct PublicationHead<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct TopologyNode<'a> {
+    /// Its id, which links, places and children name it by.
     pub id: Str<'a>,
+    /// The id of the thing it hangs under; empty at the top.
     pub parent: Str<'a>,
+    /// What it is drawn with.
     pub label: Str<'a>,
+    /// What it is, a [`kind`] value.
     pub kind: i32,
+    /// The scope it stands for.
     pub scope: Scope<'a>,
+    /// Its mood, a [`super::health`] value.
     pub health: i32,
+    /// Where the fact of it came from, an [`origin`] value.
     pub origin: i32,
     /// From zero to one.
     pub load: f64,
     /// What moved through it per second over its publisher's window
     /// (`observe::topology::window`), zero where nothing moved.
     pub activity: f64,
+    /// The one line an operator reads first about it.
     pub evidence: Str<'a>,
     /// The role words it declares, comma separated; empty for none.
     pub roles: Str<'a>,
@@ -201,19 +161,33 @@ pub struct TopologyNode<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct TopologyLink<'a> {
+    /// Its id within the publication.
     pub id: Str<'a>,
+    /// The id of the node it runs from.
     pub from: Str<'a>,
+    /// The id of the node it runs to.
     pub to: Str<'a>,
+    /// What the communication over it means, a [`pattern`] value.
     pub pattern: i32,
+    /// Where the fact of it came from, an [`origin`] value.
     pub origin: i32,
+    /// How its two ends are related in their cluster, a [`relation`] value.
     pub relation: i32,
+    /// The protocol it runs over.
     pub protocol: Str<'a>,
+    /// Its mood, a [`super::health`] value.
     pub health: i32,
+    /// How much it has carried; `rate` is its rise.
     pub volume: u64,
+    /// The rise in its volume per second over its publisher's window.
     pub rate: f64,
+    /// Its latency, in milliseconds.
     pub latency_ms: f64,
+    /// Its progress, as its publisher says it.
     pub progress: f64,
+    /// The attempts made over it.
     pub attempts: u32,
+    /// The one line an operator reads first about it.
     pub evidence: Str<'a>,
 }
 
@@ -318,10 +292,15 @@ pub type TopologyMeaningFn = unsafe extern "C" fn(value: i32, out_meaning: *mut 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct TopologyPlace<'a> {
+    /// The drawn thing's id, borrowed from the publication.
     pub id: Str<'a>,
+    /// Where it stands from left to right, from 0 to 1.
     pub x: f64,
+    /// Where it stands from top to bottom, from 0 to 1.
     pub y: f64,
+    /// The band it stands in, a [`band`] value.
     pub band: i32,
+    /// The column it stands in, a [`column`](mod@column) value.
     pub column: i32,
 }
 

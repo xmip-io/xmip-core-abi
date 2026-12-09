@@ -9,6 +9,10 @@
 //! layout, so it never appears in a signature that reaches the header. The
 //! traits below are Xmip-side ergonomics over a `#[repr(C)]` vtable.
 
+// The boundary is the contract every other language reads: each item says
+// what it is.
+#![warn(missing_docs)]
+
 pub mod boundaries;
 pub mod descriptor;
 pub mod ffi;
