@@ -218,7 +218,7 @@ def _written(write: Callable[..., int], name: str) -> dict:
 
 
 def _text(value: _Str) -> str:
-    """The string an XmipStr borrows, decoded straight from the runtime's memory."""
+    """The string a XmipStr borrows, decoded straight from the runtime's memory."""
     if not value.len:
         return ""
     return str(ctypes.memoryview_at(value.ptr, value.len, readonly=True), "utf-8")

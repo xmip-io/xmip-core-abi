@@ -84,7 +84,7 @@ final class Layout {
 
     /** Write {@code value} as an {@code XmipStr} at {@code offset}, its bytes in {@code arena}. */
     static void text(Arena arena, MemorySegment segment, long offset, String value) {
-        // The bytes alone, no terminator: an XmipStr is a pointer and a length.
+        // The bytes alone, no terminator: a XmipStr is a pointer and a length.
         MemorySegment bytes = value.isEmpty() ? MemorySegment.NULL
                 : arena.allocateFrom(value, UTF_8, 0, value.length());
         segment.set(ADDRESS, offset, bytes);
