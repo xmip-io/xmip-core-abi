@@ -28,10 +28,9 @@ pub const ANSWERS_ENTRYPOINT: &str = "xmip_surface_answers_v1";
 pub const READ_ENTRYPOINT: &str = "xmip_surface_read_v1";
 /// `xmip_surface_wait_v1`: a surface followed, told each change.
 pub const WAIT_ENTRYPOINT: &str = "xmip_surface_wait_v1";
-/// `xmip_surface_act_v1`: an act on one of a node's nouns.
+/// `xmip_surface_act_v1`: an action of a type on objects of it, each node
+/// asked once (section 30).
 pub const ACT_ENTRYPOINT: &str = "xmip_surface_act_v1";
-/// `xmip_surface_act_message_v1`: an act on a failed Message.
-pub const ACT_MESSAGE_ENTRYPOINT: &str = "xmip_surface_act_message_v1";
 /// `xmip_surface_control_v1`: a scope paused or resumed.
 pub const CONTROL_ENTRYPOINT: &str = "xmip_surface_control_v1";
 /// `xmip_surface_failed_v1`: the Messages that failed, Port by Port.
@@ -157,7 +156,6 @@ mod tests {
             ("READ", READ_ENTRYPOINT),
             ("WAIT", WAIT_ENTRYPOINT),
             ("ACT", ACT_ENTRYPOINT),
-            ("ACT_MESSAGE", ACT_MESSAGE_ENTRYPOINT),
             ("CONTROL", CONTROL_ENTRYPOINT),
             ("FAILED", FAILED_ENTRYPOINT),
             ("SECRETS", SECRETS_ENTRYPOINT),

@@ -1,7 +1,7 @@
 # Xmip.Module
 
-Write an Xmip Module's units in C# and publish them with NativeAOT as a
-native library an Xmip node opens through the C ABI, exactly as it opens a
+Write a Xmip Module's units in C# and publish them with NativeAOT as a
+native library a Xmip node opens through the C ABI, exactly as it opens a
 Rust module (`include/xmip_module.h` in xmip-core-abi; ADR-0075).
 
 ```powershell

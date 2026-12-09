@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Xmip.Templates: the `dotnet new` templates a developer starts an Xmip
+    Xmip.Templates: the `dotnet new` templates a developer starts a Xmip
     extension from (ADR-0075), beside Xmip.Module, so the two packages a
     developer installs have one repository, one license and one version.
     `dotnet new xmip-module` gives a Module with one Promote unit over
@@ -25,7 +25,7 @@
     <Authors>Xmip</Authors>
     <Company>Xmip</Company>
     <Title>Xmip templates</Title>
-    <Description>dotnet new templates for Xmip: xmip-module, a Module with a Promote unit in C#, published with NativeAOT as a native library an Xmip node opens through the C ABI.</Description>
+    <Description>dotnet new templates for Xmip: xmip-module, a Module with a Promote unit in C#, published with NativeAOT as a native library a Xmip node opens through the C ABI.</Description>
     <PackageTags>xmip;integration;messaging;module;nativeaot;dotnet-new;templates</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/xmip-io/Xmip</PackageProjectUrl>
