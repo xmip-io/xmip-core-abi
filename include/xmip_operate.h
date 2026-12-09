@@ -2468,9 +2468,14 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *     "actions":[{"kind":"configure","setting","says"} | {"kind":"outside","says"}
  *                | {"kind":"not-yet-available","says"}]}
  *
- *         Its choices are Xmip's own regulations - GDPR, PDL, CLOUD Act,
- *         e-Evidence, Data Act and AI Act, a name holding a space given as
- *         it is - and any a module adds. tally is each state, in the order
+ *         Its choices are the regulations, each a module of its own, in
+ *         this order - GDPR, PDL, CLOUD Act, e-Evidence, Data Act and AI
+ *         Act; FISA 702, FISA, Executive Order 12333, National Security
+ *         Letters, Investigatory Powers Act, National Intelligence Law,
+ *         Yarovaya Law, Assistance and Access Act and IT Act; NIS2, DORA,
+ *         eIDAS, EHDS and EUCI; Säkerhetsskyddslagen, KSF and
+ *         Bokföringslagen, a name holding a space given as it is - and any
+ *         a module adds. tally is each state, in the order
  *         evidence, gap, not applicable, with how many requirements are in
  *         it; state is evidence, gap or not applicable; requirement is there
  *         where row names one. A record behind it is a record of Xmip's own
