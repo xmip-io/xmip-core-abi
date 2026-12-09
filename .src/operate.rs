@@ -45,7 +45,9 @@ pub mod health {
 }
 
 /// Header section 4, as it crosses: the six counts, then the pressure on
-/// what a node bounds, each a level (ADR-0076 clause 1).
+/// what a node bounds, each a level (ADR-0076 clause 1), then the time
+/// from a document's drop to its arrival and what Xmip Storage keeps and
+/// how fast it grows (ADR-0072, amendment 2026-12-09).
 pub mod counted {
     pub const STREAMS: i32 = 1;
     pub const MESSAGES: i32 = 2;
@@ -63,6 +65,9 @@ pub mod counted {
     pub const WAITED_MS: i32 = 14;
     pub const SYNC_US: i32 = 15;
     pub const ROOM_BYTES: i32 = 16;
+    pub const LATENCY_US: i32 = 17;
+    pub const STORED_BYTES: i32 = 18;
+    pub const GROWTH_BYTES_PER_HOUR: i32 = 19;
 }
 
 // The typed `Health` and `Counted` enums live in `xmip-core-observe`, which owns
@@ -592,6 +597,12 @@ mod tests {
             ("XMIP_COUNTED_WAITED_MS", counted::WAITED_MS),
             ("XMIP_COUNTED_SYNC_US", counted::SYNC_US),
             ("XMIP_COUNTED_ROOM_BYTES", counted::ROOM_BYTES),
+            ("XMIP_COUNTED_LATENCY_US", counted::LATENCY_US),
+            ("XMIP_COUNTED_STORED_BYTES", counted::STORED_BYTES),
+            (
+                "XMIP_COUNTED_GROWTH_BYTES_PER_HOUR",
+                counted::GROWTH_BYTES_PER_HOUR,
+            ),
         ] {
             assert_eq!(i64::from(value), header_value(name), "{name}");
         }

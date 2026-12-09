@@ -62,4 +62,16 @@ public enum Counted
     /// <summary>The room left where Xmip Storage keeps its files, in
     /// bytes.</summary>
     RoomBytes = 16,
+
+    /// <summary>The median time from a document's drop to its arrival over
+    /// a Send Port's latest sends, in microseconds.</summary>
+    LatencyUs = 17,
+
+    /// <summary>The bytes the node's own Xmip Storage keeps in its
+    /// files.</summary>
+    StoredBytes = 18,
+
+    /// <summary>How fast what the node's own Xmip Storage keeps grew since
+    /// the node started, in bytes an hour.</summary>
+    GrowthBytesPerHour = 19,
 }

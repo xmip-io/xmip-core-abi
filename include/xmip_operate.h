@@ -156,6 +156,14 @@ typedef struct {
  * bytes. Above the scopes they were read at, a time reads as the longest,
  * room as the least and the rest added up (observe::Counted::rollup). What
  * each means is xmip_counted_meaning_v1's (section 7).
+ *
+ * LATENCY_US is the median time from a document's drop at its Receive
+ * Location to its arrival where a Send Port sent it, over the Port's latest
+ * sends, published at the Port; STORED_BYTES the bytes the node's own Xmip
+ * Storage keeps in its files and GROWTH_BYTES_PER_HOUR how fast they grew
+ * since the node started, published at <node>/storage (ADR-0072, amendment
+ * 2026-12-09). Each is a level; the latency reads above its scopes as the
+ * longest, the bytes added up. None of them is pressure.
  */
 typedef enum {
     XMIP_COUNTED_STREAMS         = 1,
@@ -173,7 +181,10 @@ typedef enum {
     XMIP_COUNTED_WAITING         = 13,
     XMIP_COUNTED_WAITED_MS       = 14,
     XMIP_COUNTED_SYNC_US         = 15,
-    XMIP_COUNTED_ROOM_BYTES      = 16
+    XMIP_COUNTED_ROOM_BYTES      = 16,
+    XMIP_COUNTED_LATENCY_US      = 17,
+    XMIP_COUNTED_STORED_BYTES    = 18,
+    XMIP_COUNTED_GROWTH_BYTES_PER_HOUR = 19
 } XmipCounted;
 
 /*
@@ -2452,60 +2463,80 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *         reader presents a quick entry - xmip_audit_read_v1,
  *         xmip_dead_messages_v1, xmip_subscriptions_v1 or
  *         xmip_publication_read_v1 - and a surface opens the entry at its
- *         own command for that reader. A Quest's entry names its parameter
- *         and its choices, what a row of its second level is called, and
- *         its levels; took_ms and probed_at (RFC 3339) are its last probe's,
- *         read from the record open writes. expect is what to expect, in
- *         words: "last probe took 4 ms", "not probed yet", "last probe could
- *         not be read" or "not yet available"; absent for a quick entry
- *         available.
+ *         own command for that reader. An entry open opens - a quick one
+ *         this section reads itself, or a Quest's (amendment 2026-12-09) -
+ *         names its parameter and its choices where it takes one, what a row
+ *         of its second level is called, and its levels; a Quest's took_ms
+ *         and probed_at (RFC 3339) are its last probe's, read from the
+ *         record open writes. expect is what to expect, in words: "last
+ *         probe took 4 ms", "not probed yet", "last probe could not be read"
+ *         or "not yet available"; absent for a quick entry available.
  *   open  report, parameter and row (each optional), configuration (a
  *         path: a node's configuration, or a cluster's cluster.xmip, told
  *         apart by what it holds), node (the node a cluster.xmip is sliced
- *         for), program, directory: the Report's Quest probes that
- *         configuration and changes nothing. A report that cannot be opened
- *         - none, not yet available, quick, or a parameter it does not take
- *         - is refused before the configuration is read. The probe is
- *         audited under program in directory, by section 9's rule, as
- *         action quest.probe, finished, information, with the properties
- *         report, parameter, node and took_ms. Answered:
+ *         for), program, directory: the Report is opened on that
+ *         configuration - read, where it is a quick one this section reads
+ *         itself, or probed by its Quest - and changes nothing. A report that
+ *         cannot be opened - none, not yet available, quick and presented by
+ *         another reader, or a parameter it does not take - is refused
+ *         before the configuration is read. The opening is audited under
+ *         program in directory, by section 9's rule, finished, information,
+ *         with the properties report, parameter, node and took_ms: as action
+ *         quest.probe where a Quest probed, report.read where it was read.
+ *         Answered:
  *
- *   {"report","parameter"?,"node","row","took_ms",...}
+ *   {"report","parameter"?,"node","row","done","took_ms",...}
  *
- *         row is what one row of the Report's second level is called, and
- *         after it comes what the Quest found at the level row asks, each
- *         member there only where the Quest answers it: a surface shows a
- *         title, a tally, rows and a requirement where they are, and never
- *         makes one up. The Regulation Report's, its parameter the
- *         regulation and its row a requirement:
+ *         row is what one row of the Report's second level is called, done
+ *         is "read" or "probed", and after them comes what was found at the
+ *         level row asks, in one shape for every Report, each member there
+ *         only where the Report answers it: a surface shows a title, a
+ *         tally, rows and one row in full where they are, and never makes
+ *         one up:
  *
- *   "title","tally":[{"state","count"}],
- *   "rows":[{"name","citation","state"}],
- *   "requirement"?:{"name","citation","state","says",
+ *   "title","detail","tally":[{"state","count"}],
+ *   "rows":[{"name","detail","state"}],
+ *   "full"?:{"name","detail","state","says",
  *     "behind":[{"kind":"location","side","name"} | {"kind":"stream","stream"}
- *               | {"kind":"setting","key","value"} | {"kind":"record","record"}],
- *     "actions":[{"kind":"configure","setting","says"} | {"kind":"outside","says"}
- *                | {"kind":"not-yet-available","says"}]}
+ *               | {"kind":"setting","key","value"} | {"kind":"record","record"}
+ *               | {"kind":"figure","scope","counted","value"}],
+ *     "actions":[{"kind":"configure","setting","says"} | {"kind":"outside","says"}]}
  *
- *         Its choices are Xmip's own regulations - GDPR, PDL, CLOUD Act,
- *         e-Evidence, Data Act and AI Act, a name holding a space given as
- *         it is - and any a module adds. tally is each state, in the order
- *         evidence, gap, not applicable, with how many requirements are in
- *         it; state is evidence, gap or not applicable; requirement is there
- *         where row names one. A record behind it is a record of Xmip's own
- *         that says what Xmip does whatever the configuration says, by its
- *         name: ADR-0045.
+ *         detail is what a row's detail is called, a column a surface heads
+ *         by that word; tally is each of the Report's states in its order,
+ *         a state with none in it included, with how many rows are in it;
+ *         full is there where row names one. An action is a setting of
+ *         Xmip's to configure, or what closes the gap outside Xmip. The
+ *         Regulation Report's parameter is the regulation, its row a
+ *         requirement and its detail the citation. Its choices are Xmip's
+ *         own regulations - GDPR, PDL, CLOUD Act, e-Evidence, Data Act and
+ *         AI Act, a name holding a space given as it is - and any a module
+ *         adds; its states are evidence, gap and not applicable, in that
+ *         order. A record behind it is a record of Xmip's own that says what
+ *         Xmip does whatever the configuration says, by its name: ADR-0045.
+ *         The quick Reports this section reads itself read the
+ *         configuration - Expiring certificates and secrets, Parties - or
+ *         what the node publishes now - Throughput and latency, Capacity -
+ *         asked once of the node running on this computer, at the local
+ *         endpoint its configuration names ([operate] local, else
+ *         xmip-<node>); their states are the moods the node says, done
+ *         first, and a figure behind a row is one it published, by its
+ *         scope, the word of what it counts (section 4) and its value.
  * XMIP_OK with the answer. XMIP_E_INVALID with the refusal, one sentence
  * opening REFUSED: an act that is none, arguments that do not read, a report
- * not in the list or not yet available, a quick report (its reader presents
- * it), a parameter or a row that is none of its choices, a configuration
- * that does not read or names a storage no data domain is kept on, a
+ * not in the list or not yet available, a quick report another reader
+ * presents, a node not running here for a Report read from what it
+ * publishes, a parameter or a row that is none of its choices, a
+ * configuration that does not read or names a storage no data domain is
+ * kept on, a
  * cluster.xmip without its node. XMIP_E_IO with the reason, opening FAILED,
  * where the configuration cannot be read or the probe's record is kept
  * nowhere. XMIP_E_MALFORMED when a string is not UTF-8. Strings are borrowed
- * for the call alone; no handle is made and nothing is freed. No snapshot is
- * read, from any thread, before, during and without a node; not pure: open
- * reads the configuration it is given and writes one audit record. An open
+ * for the call alone; no handle is made and nothing is freed. No snapshot
+ * file is read, from any thread, before, during and without a node; not
+ * pure: open reads the configuration it is given, asks a running node for
+ * what it publishes where the Report reads that, and writes one audit
+ * record. An open
  * whose answer does not fit cap is answered for its length alone and is not
  * audited, so a caller asking first for the length, or again with more room,
  * leaves the one record of the call that received the answer. A node's build
