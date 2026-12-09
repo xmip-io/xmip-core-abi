@@ -71,6 +71,15 @@ public static partial class OperateAbi
     /// (ADR-0052, amendment 2026-11-13).</summary>
     public const string TopologyRelationWordsEntrypoint = "xmip_topology_relation_words_v1";
 
+    /// <summary>What a communication pattern's line means: section 8,
+    /// <c>observe::Pattern::meaning</c>, the legend's hover (ADR-0052,
+    /// amendment 2026-12-08).</summary>
+    public const string TopologyPatternMeaningEntrypoint = "xmip_topology_pattern_meaning_v1";
+
+    /// <summary>What a relation's line means: section 8,
+    /// <c>observe::Relation::meaning</c>.</summary>
+    public const string TopologyRelationMeaningEntrypoint = "xmip_topology_relation_meaning_v1";
+
     /// <summary>Read a curve, a node's throughput over time: section 8,
     /// <c>observe::Curve::read</c>.</summary>
     public const string CurveReadEntrypoint = "xmip_curve_read_v1";
