@@ -775,12 +775,16 @@ typedef XmipStatus (*XmipPublicationRunFn)(const XmipPublication *publication,
  * that routed what it took, the Storage node, each Send Port reached and the
  * receiving Party, for a Receive Location's, a Subscription's or a Send
  * Port's scope and what is beneath one; the Parties and nodes around a
- * node's - unrouted, what a Dead Message Queue entry's to says, line, the
- * one line every surface says it in, "from <from> -> to <to>", and path, each
- * hop's words in order. Every word is the runtime's; a surface writes none.
- * Empty from, to, hops, line and path for a scope on no node. XMIP_OK;
- * XMIP_E_INVALID for no handle; XMIP_E_MALFORMED when scope is not UTF-8.
- * XMIP_OPERATE_VERSION is unchanged (ADR-0027, amendment 2026-11-11).
+ * node's, over the links that carry Messages - unrouted, what a Dead Message
+ * Queue entry's to says, line, the one line every surface says it in,
+ * "from <from> -> to <to>", path, each hop's words in order, and beneath,
+ * whether what is beneath the scope has this from and to: true for a
+ * Receive Location, a Subscription and a Send Port, false for a node, whose
+ * other leaves carry no traffic (ADR-0052, amendment 2026-12-09). Every word
+ * is the runtime's; a surface writes none. Empty from, to, hops, line and
+ * path for a scope on no node or beneath a node and none of the three.
+ * XMIP_OK; XMIP_E_INVALID for no handle; XMIP_E_MALFORMED when scope is not
+ * UTF-8. XMIP_OPERATE_VERSION is unchanged (ADR-0027, amendment 2026-11-11).
  */
 typedef XmipStatus (*XmipPublicationFromToFn)(const XmipPublication *publication,
                                               XmipScope scope, uint8_t *out, size_t cap,
