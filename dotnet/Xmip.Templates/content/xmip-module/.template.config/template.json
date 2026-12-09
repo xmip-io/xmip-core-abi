@@ -5,7 +5,7 @@
   "identity": "Xmip.Templates.Module",
   "groupIdentity": "Xmip.Module",
   "name": "Xmip Module",
-  "description": "A Module with one Promote unit in C#, published with NativeAOT as a native library an Xmip node opens through the C ABI, and its test.",
+  "description": "A Module with one Promote unit in C#, published with NativeAOT as a native library a Xmip node opens through the C ABI, and its test.",
   "shortName": "xmip-module",
   "sourceName": "XmipModule1",
   "preferNameDirectory": true,

@@ -17,7 +17,7 @@ wakes a waiting drain with no Event; a listening subscription asks
 
 | File | What it is |
 | --- | --- |
-| `xmip_event_library.h` | Loads the library by path (`LoadLibraryA` on Windows, `dlopen` elsewhere) and resolves the nine symbols into an `XmipEventLibrary`: `subscribe`, `next`, `batch_free`, `listen`, `unsubscribe`, `publish`, `authorize`, `batch_unheard` and `unheard`. |
+| `xmip_event_library.h` | Loads the library by path (`LoadLibraryA` on Windows, `dlopen` elsewhere) and resolves the nine symbols into a `XmipEventLibrary`: `subscribe`, `next`, `batch_free`, `listen`, `unsubscribe`, `publish`, `authorize`, `batch_unheard` and `unheard`. |
 | `xmip_event_example.c` | A small program: subscribe, publish, drain, print, free, unsubscribe; where no node serves in its process it prints the refusal's sentence instead. |
 | `xmip_event_test.c` | The test: a program subscribing names no Party of its own; where no node serves, subscribe and listen are refused `XMIP_E_AUTH` with the sentence, whatever the policy allows; publish, the policy and who is unheard cross. |
 
@@ -61,7 +61,7 @@ xmip.unsubscribe(subscription);
   directory lets the capability decide, which on Windows is the Event Log.
 - `next` waits up to the timeout for the first Event and wakes when one
   arrives. `XMIP_E_TIMEOUT` means nothing arrived and there is no batch.
-- `listen` takes an `XmipEventCallback` and a context pointer instead; it is
+- `listen` takes a `XmipEventCallback` and a context pointer instead; it is
   called on a thread the runtime starts, and the Event is valid for that call
   only.
 

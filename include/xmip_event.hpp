@@ -201,7 +201,7 @@ private:
 using Callback = std::function<void(const EventView &)>;
 
 // The program's policy of who may subscribe: the attempt's Party, mechanism,
-// value, scope and Event type, answered with an XmipEventDecision.
+// value, scope and Event type, answered with a XmipEventDecision.
 using Decide = std::function<int32_t(std::string_view, std::string_view, std::string_view,
                                      std::string_view, std::string_view)>;
 

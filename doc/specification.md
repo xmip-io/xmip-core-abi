@@ -114,7 +114,7 @@ the host read first, and the host will have already rejected it.
 
 ### Finding the library
 
-Naming is a platform convention, not an Xmip decision, and the **host** applies it — a module
+Naming is a platform convention, not a Xmip decision, and the **host** applies it — a module
 author never writes these names:
 
 | platform | file |
@@ -187,7 +187,7 @@ Consequences:
 - Anything passed **in** is borrowed for the duration of that call only. A
   module that needs to keep it copies it. `XmipSlice` and `XmipStr` are always
   borrowed and never freed by the receiver.
-- Anything handed **out** that owns memory is an `XmipBuffer`, which carries
+- Anything handed **out** that owns memory is a `XmipBuffer`, which carries
   its own `release` and its own `owner`. The receiver calls
   `XMIP_BUFFER_RELEASE`. Nothing else.
 - Anything handed out that is *borrowed* says so and states its lifetime:
@@ -298,7 +298,7 @@ returns `XmipDiagnostic` instead: a code, a message, a path expression saying
 
 ## 8. Streams
 
-An Xmip stream may be larger than memory. It never crosses the boundary as a
+A Xmip stream may be larger than memory. It never crosses the boundary as a
 buffer; it crosses as `XmipReader` or `XmipWriter` — a context pointer and one
 or two functions.
 

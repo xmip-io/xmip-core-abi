@@ -27,7 +27,7 @@ pub const XMIP_OPERATE_ENTRYPOINT: &str = "xmip_operate_v1";
 /// Header section 1. Optional wake-up signal for observer surfaces.
 pub const XMIP_WAIT_CHANGE_ENTRYPOINT: &str = "xmip_wait_change_v1";
 
-/// Header section 2. An Xmip URI, borrowed. The one scope tree, ADR-0027
+/// Header section 2. A Xmip URI, borrowed. The one scope tree, ADR-0027
 /// clause 4, with a Party as a query filter and never a level.
 pub type Scope = Str;
 
