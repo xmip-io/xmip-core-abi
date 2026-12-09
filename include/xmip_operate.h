@@ -1179,7 +1179,8 @@ typedef XmipStatus (*XmipDesignFn)(XmipStr input, XmipStr argument,
  * calls callback with context for each Event, on a thread the runtime starts
  * for this subscription and never on the publisher's; the Event and its
  * strings are valid for that call only. One callback at a time per
- * subscription. XMIP_E_CAPACITY when the thread could not be started.
+ * subscription. XMIP_E_CAPACITY with why in said when the thread could not
+ * be started.
  *
  * xmip_event_unsubscribe_v1 releases either kind of handle. For a listening
  * one it returns once the callback in progress has returned - except when it
@@ -3056,9 +3057,11 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                           "capabilities","refusal"}]}, one started node for
  *                           each of its roles' entries.
  *   xmip_capability_said_v1 {"node","roles","capabilities","published",
- *                           "refusal"} in; out {"said","words","line",
- *                           "purpose","stages","named","origin"}, named its
- *                           Node capabilities in one phrase.
+ *                           "evidence","refusal"} in, the first four
+ *                           needed, evidence and refusal empty where left
+ *                           out; out {"said","words","line","purpose",
+ *                           "stages","named","origin"}, named its Node
+ *                           capabilities in one phrase.
  *   xmip_cluster_said_v1    {"name","short_name","file"} in, any left out
  *                           empty; out {"shown","title"}: the short name the
  *                           cluster's file declares, else its name, and the
