@@ -2525,6 +2525,31 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *         crossing in full in its rows and opens none further, '<row>'
  *         included"; so is a parameter, which it takes none of, and a
  *         firewall named and not there or not readable.
+ *         The Proxy Report's (ADR-0078), which takes no parameter, its row
+ *         a crossing, read at the Firewall Report's two levels over the
+ *         same crossings, its columns node, direction, protocol, place,
+ *         peer, proxy, said_by (Said by), verdict and probed:
+ *
+ *   "title","tally":[{"state","count"}],"columns":[...],
+ *   "rows":[{"node","direction","protocol","place","peer","proxy",
+ *            "said_by","verdict","probed","says"}]
+ *
+ *         Each row is one crossing judged within the proxy settings: the
+ *         infrastructure's, which the file named in [environment] proxy,
+ *         beside it, stands in for, and each node's own [proxy]. proxy is
+ *         the proxy it crosses, or the trusted proxy the row is, null where
+ *         none; said_by who said the settings it is judged by, "the node's
+ *         configuration" or "the infrastructure's settings", null where
+ *         none did. verdict is, in the rows' order: blocked, not through
+ *         its proxy, accepted from an untrusted proxy, trusted, unused,
+ *         bypassing, reached through, accepted through, reached directly,
+ *         accepted directly, inside the cluster or not declared. probed is
+ *         what the probe through its proxy met: tunnel opened, certificate
+ *         another's (an inspecting proxy's, flagged), tunnel refused, proxy
+ *         unreachable, tunnel opened or not probed. tally is each verdict
+ *         with its count, then each probed with its. A row named is refused
+ *         in the Firewall Report's words, the Proxy Report named; so is a
+ *         parameter, and a proxy file named and not there or not readable.
  * XMIP_OK with the answer. XMIP_E_INVALID with the refusal, one sentence
  * opening REFUSED: an act that is none, arguments that do not read, a report
  * not in the list or not yet available, a quick report (its reader presents
