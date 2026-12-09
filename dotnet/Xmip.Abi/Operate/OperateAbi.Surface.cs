@@ -34,11 +34,9 @@ public static partial class OperateAbi
     /// <summary>A surface followed, told each change.</summary>
     public const string SurfaceWaitEntrypoint = "xmip_surface_wait_v1";
 
-    /// <summary>An act on one of a node's nouns.</summary>
+    /// <summary>An action on objects of one type, each node asked once:
+    /// section 28.2 and 30.</summary>
     public const string SurfaceActEntrypoint = "xmip_surface_act_v1";
-
-    /// <summary>An act on a failed Message.</summary>
-    public const string SurfaceActMessageEntrypoint = "xmip_surface_act_message_v1";
 
     /// <summary>A scope paused or resumed.</summary>
     public const string SurfaceControlEntrypoint = "xmip_surface_control_v1";

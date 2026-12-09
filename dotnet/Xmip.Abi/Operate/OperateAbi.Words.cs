@@ -8,9 +8,6 @@ public static partial class OperateAbi
     /// <summary>A fixed phrase, by <c>XMIP_PHRASE_*</c>.</summary>
     public const string PhraseEntrypoint = "xmip_phrase_v1";
 
-    /// <summary>The word an act crosses to a node as, by <c>XMIP_ACT_*</c>.</summary>
-    public const string ActWordEntrypoint = "xmip_act_word_v1";
-
     /// <summary>What came of an act whose export answered a status.</summary>
     public const string ActOutcomeEntrypoint = "xmip_act_outcome_v1";
 
@@ -75,23 +72,6 @@ public static partial class OperateAbi
         public const int NoAuditDirectory = 1;
         /// <summary><c>XMIP_PHRASE_NO_WORK_PROCESS</c>.</summary>
         public const int NoWorkProcess = 2;
-    }
-
-    /// <summary><c>XMIP_ACT_*</c>, in <c>observe::Act</c>'s order.</summary>
-    public static class Act
-    {
-        /// <summary><c>XMIP_ACT_PAUSE</c>.</summary>
-        public const int Pause = 0;
-        /// <summary><c>XMIP_ACT_RESUME</c>.</summary>
-        public const int Resume = 1;
-        /// <summary><c>XMIP_ACT_REMOVE</c>.</summary>
-        public const int Remove = 2;
-        /// <summary><c>XMIP_ACT_REPLAY</c>.</summary>
-        public const int Replay = 3;
-        /// <summary><c>XMIP_ACT_RETRY</c>.</summary>
-        public const int Retry = 4;
-        /// <summary><c>XMIP_ACT_DISMISS</c>.</summary>
-        public const int Dismiss = 5;
     }
 
     /// <summary><c>XMIP_ACTED_*</c>.</summary>

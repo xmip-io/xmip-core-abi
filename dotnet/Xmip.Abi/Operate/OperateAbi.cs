@@ -177,7 +177,8 @@ public static partial class OperateAbi
     /// 11 (ADR-0065, amendment 2026-09-29), <c>Hub::standing</c>.</summary>
     public const string EventSubscriptionsEntrypoint = "xmip_event_subscriptions_v1";
 
-    /// <summary>Pause, resume or remove one of them: section 11,
+    /// <summary>An action of the Event subscription type taken on one of
+    /// them, by its typed identifier: section 11,
     /// <c>Hub::act</c>.</summary>
     public const string EventSubscriptionActEntrypoint = "xmip_event_subscription_act_v1";
 
@@ -262,7 +263,8 @@ public static partial class OperateAbi
     /// cluster's view it gathers, waited on: section 17.</summary>
     public const string RemoteWaitEntrypoint = "xmip_remote_wait_v1";
 
-    /// <summary>An act asked of the remote node: section 17.</summary>
+    /// <summary>An action asked of the remote node on objects of its own,
+    /// in one call: section 17.</summary>
     public const string RemoteActEntrypoint = "xmip_remote_act_v1";
 
     /// <summary>The follow ended and every wait woken: section 17.</summary>

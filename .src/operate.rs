@@ -331,6 +331,7 @@ pub mod rule {
     ) -> i32;
 }
 
+pub mod action;
 pub mod audit;
 pub mod catalogue;
 pub mod dead_message;
