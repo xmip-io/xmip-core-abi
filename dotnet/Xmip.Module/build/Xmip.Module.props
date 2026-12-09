@@ -1,7 +1,7 @@
 <Project>
 
   <!--
-    What makes a project that references Xmip.Module an Xmip module: a
+    What makes a project that references Xmip.Module a Xmip module: a
     native shared library, compiled ahead of time (ADR-0075). Set here unless
     the project says otherwise.
   -->

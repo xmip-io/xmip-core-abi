@@ -62,7 +62,7 @@ extern "C" {
 /* ===================================================================== */
 
 /*
- * Everything across this boundary that names a thing names it as an Xmip URI:
+ * Everything across this boundary that names a thing names it as a Xmip URI:
  *
  *     xmip://[userinfo@][host][:port]/path?query#fragment
  *
@@ -240,7 +240,7 @@ typedef struct {
 } XmipOperate;
 
 /*
- * The one symbol an Xmip runtime exports for surfaces. Fills *out and returns
+ * The one symbol a Xmip runtime exports for surfaces. Fills *out and returns
  * XMIP_OK, or returns a status and leaves *out untouched. A runtime that
  * cannot speak the surface's version returns XMIP_E_UNSUPPORTED here rather
  * than failing on the first call.
@@ -265,7 +265,7 @@ typedef XmipStatus (*XmipWaitChangeFn)(
 /* ===================================================================== */
 
 /*
- * Two more symbols an Xmip runtime exports, for the surfaces that configure a
+ * Two more symbols a Xmip runtime exports, for the surfaces that configure a
  * node rather than only watch one - the desktop editor, ADR-0014. Both are the
  * config editor's, not part of the XmipOperate table an observer holds.
  *
@@ -830,8 +830,8 @@ typedef XmipStatus (*XmipPublicationLayoutFn)(const XmipPublication *publication
  * publication writes it as in *out_word, and the name a person reads it by -
  * under a node, in a legend, in an inspector's row - in *out_name. Both
  * static, and pure like section 7: no handle, any thread, before any node.
- * The kind takes an XmipTopologyKind, the origin an XmipTopologyOrigin, the
- * pattern an XmipCommunicationPattern, the relation an XmipTopologyRelation;
+ * The kind takes a XmipTopologyKind, the origin a XmipTopologyOrigin, the
+ * pattern a XmipCommunicationPattern, the relation a XmipTopologyRelation;
  * XMIP_E_INVALID for a value its enum does not define. A surface asks here
  * rather than keeping a word list of its own (ADR-0052, amendment
  * 2026-09-25).
@@ -848,7 +848,7 @@ typedef XmipStatus (*XmipTopologyWordsFn)(int32_t value, XmipStr *out_word,
  * What a line of a pattern or a relation means (observe::topology's
  * meaning), one sentence in *out_meaning: what a legend says of it on hover
  * (ADR-0052, amendment 2026-12-08). Static and pure, like the words above;
- * the pattern takes an XmipCommunicationPattern, the relation an
+ * the pattern takes a XmipCommunicationPattern, the relation a
  * XmipTopologyRelation; XMIP_E_INVALID for a value its enum does not define.
  */
 typedef XmipStatus (*XmipTopologyMeaningFn)(int32_t value, XmipStr *out_meaning);
@@ -861,7 +861,7 @@ typedef XmipStatus (*XmipTopologyMeaningFn)(int32_t value, XmipStr *out_meaning)
  * beside its publication (ADR-0029), read by the one reader there is
  * (observe::Curve). The same handle rules as above: xmip_curve_read_v1 hands
  * back a handle, or XMIP_E_INVALID with the reader's report; the points
- * borrow from it, each an XmipMeasurement at the curve's node whose window is
+ * borrow from it, each a XmipMeasurement at the curve's node whose window is
  * the instant it was observed, oldest first within a kind; a counted kind no
  * one is called is skipped; xmip_curve_free_v1 releases it.
  */
@@ -1019,7 +1019,7 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
  * VS Code designer is a view of its sections, artifact by artifact
  * (ADR-0064, amendment 2026-10-03). The designer holds no rule: its language
  * server asks here, and each export is a thin forwarder into
- * xmip-core-configure, where the file, its views, an Xmip Application's
+ * xmip-core-configure, where the file, its views, a Xmip Application's
  * routes, its filters, every edit and the one slicing are read. The
  * Operation Desktop's Configure page asks the same (ADR-0031,
  * amendment 2026-10-05: only cluster.xmip is edited, and saving
@@ -1043,7 +1043,7 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
  *                             name, scope and fields (key, value, kind, and
  *                             meaning where its declaration says), what
  *                             may be set on it (offered: key, kind,
- *                             required, choices, meaning), and an Xmip
+ *                             required, choices, meaning), and a Xmip
  *                             Application's routes as a graph — nodes (id,
  *                             kind, name, column, target, large: whether it
  *                             takes large Messages, a Subscription's
@@ -1144,7 +1144,7 @@ typedef XmipStatus (*XmipDesignFn)(XmipStr input, XmipStr argument,
  * is not UTF-8, XMIP_E_MALFORMED.
  *
  * A filter's lists and strings, each empty for any: the Event types, the
- * outcomes, the scope the Event must have happened at or beneath (an Xmip
+ * outcomes, the scope the Event must have happened at or beneath (a Xmip
  * URI, section 2), and the Party's UUID it must be about. capacity bounds the
  * subscription's queue, 0 for the default; publishing never waits for a
  * subscriber, and an Event a full queue refused is counted, handed over as
@@ -1492,7 +1492,7 @@ typedef XmipStatus (*XmipProcessUndeclareFn)(XmipStr file, uint8_t *out, size_t 
 
 /*
  * A Subscription picks a published Message up and opens a Journey (ADR-0013).
- * It is configuration: drawn in an Xmip Application, bound in a node's TOML,
+ * It is configuration: drawn in a Xmip Application, bound in a node's TOML,
  * and added and removed there and nowhere else. An operator lists every
  * Subscription and pauses or resumes one; there is no remove (ADR-0013,
  * amendment 2026-09-30). The lists are thin forwarders into the runtime's
@@ -1722,7 +1722,7 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * again. XMIP_OK; XMIP_E_INVALID with the refusal in report for a name
  * that would leave its folder, naming the folder it holds the name to; a
  * socket's path longer than the system holds (107 bytes on Linux, 103 on
- * macOS), naming the path and the limit; or an XMIP_RUNTIME_DIRECTORY that
+ * macOS), naming the path and the limit; or a XMIP_RUNTIME_DIRECTORY that
  * names no absolute path. Every call below takes either handle.
  *
  * xmip_remote_publication_v1 reads the node's publication - the text its
