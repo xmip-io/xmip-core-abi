@@ -781,12 +781,16 @@ typedef XmipStatus (*XmipPublicationRunFn)(const XmipPublication *publication,
  * that routed what it took, the Storage node, each Send Port reached and the
  * receiving Party, for a Receive Location's, a Subscription's or a Send
  * Port's scope and what is beneath one; the Parties and nodes around a
- * node's - unrouted, what a Dead Message Queue entry's to says, line, the
- * one line every surface says it in, "from <from> -> to <to>", and path, each
- * hop's words in order. Every word is the runtime's; a surface writes none.
- * Empty from, to, hops, line and path for a scope on no node. XMIP_OK;
- * XMIP_E_INVALID for no handle; XMIP_E_MALFORMED when scope is not UTF-8.
- * XMIP_OPERATE_VERSION is unchanged (ADR-0027, amendment 2026-11-11).
+ * node's, over the links that carry Messages - unrouted, what a Dead Message
+ * Queue entry's to says, line, the one line every surface says it in,
+ * "from <from> -> to <to>", path, each hop's words in order, and beneath,
+ * whether what is beneath the scope has this from and to: true for a
+ * Receive Location, a Subscription and a Send Port, false for a node, whose
+ * other leaves carry no traffic (ADR-0052, amendment 2026-12-09). Every word
+ * is the runtime's; a surface writes none. Empty from, to, hops, line and
+ * path for a scope on no node or beneath a node and none of the three.
+ * XMIP_OK; XMIP_E_INVALID for no handle; XMIP_E_MALFORMED when scope is not
+ * UTF-8. XMIP_OPERATE_VERSION is unchanged (ADR-0027, amendment 2026-11-11).
  */
 typedef XmipStatus (*XmipPublicationFromToFn)(const XmipPublication *publication,
                                               XmipScope scope, uint8_t *out, size_t cap,
@@ -1787,9 +1791,12 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * xmip_remote_act_v1 asks the node to take action - a typed identifier of
  * section 30 - on each of objects, the JSON array [{"target","expected"}]
  * of objects of the node at node, each what it is called there (a
- * Subscription's name, a Message's or a Journey's identifier) and the
- * state its asker found it in, empty for none, in one call - as the
- * identity the certificate proves, or on the local endpoint the
+ * Subscription's name, a Message's or a Journey's identifier, a scope
+ * for a node's, a stage's, a Receive Location's, a Work Process's or a
+ * Send Port's Pause or Resume, xmip_surface_control_v1's; ADR-0014,
+ * amendment 2026-12-09) and the state its asker found it in, empty for
+ * none, in one call - as the identity the certificate proves, or on the
+ * local endpoint the
  * user the operating system says this process runs as; no name crosses. The node admits
  * it by the role it grants that identity (section 18) and audits it, taken
  * or refused. Where caller is a handle this process holds a caller by
@@ -2841,7 +2848,13 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                {"results":[{"node","target","outcome",
  *                                "said"}]}, outcome XMIP_ACTED_* (28.3).
  *   xmip_surface_control_v1      input {"scope","action","who"}, action pause
- *                                or resume: {"applied","result"}.
+ *                                or resume, asked of the node the scope is
+ *                                on as the Pause or Resume of what takes
+ *                                work there - a node, a stage, a Receive
+ *                                Location, a Work Process or a Send Port,
+ *                                each its own type's (section 30):
+ *                                {"applied","outcome","result"}, outcome
+ *                                XMIP_ACTED_* (28.3).
  *   xmip_surface_failed_v1       input {"scope","from","most"}: section 16's
  *                                {"failed_messages":[...]} with "listed"
  *                                and "failure".
@@ -3314,9 +3327,10 @@ typedef XmipStatus (*XmipPublicationInstancesFn)(const XmipPublication *publicat
  *                          "who","when":[...],"otherwise":[[state,why]]}]}]}
  *
  * number is the type's, word how a line names it (message, journey,
- * subscription, event-subscription, send-port, receive-location, setting,
- * identity, firewall-crossing), name and called how a person reads it (a
- * Message; Messages are listed by their identifier, key); audited what an
+ * subscription, event-subscription, send-port, receive-location, node,
+ * stage, work-process, setting, identity, firewall-crossing), name and
+ * called how a person reads it (a Message; Messages are listed by their
+ * identifier, key); audited what an
  * act on one is audited under before the action's word (journey.resume,
  * event.pause); id the action's
  * typed identifier, kind its word and kind_number its number; name and word
