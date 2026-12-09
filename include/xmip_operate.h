@@ -841,6 +841,18 @@ typedef XmipStatus (*XmipTopologyWordsFn)(int32_t value, XmipStr *out_word,
 #define XMIP_TOPOLOGY_RELATION_WORDS_ENTRYPOINT "xmip_topology_relation_words_v1"
 
 /*
+ * What a line of a pattern or a relation means (observe::topology's
+ * meaning), one sentence in *out_meaning: what a legend says of it on hover
+ * (ADR-0052, amendment 2026-12-08). Static and pure, like the words above;
+ * the pattern takes an XmipCommunicationPattern, the relation an
+ * XmipTopologyRelation; XMIP_E_INVALID for a value its enum does not define.
+ */
+typedef XmipStatus (*XmipTopologyMeaningFn)(int32_t value, XmipStr *out_meaning);
+
+#define XMIP_TOPOLOGY_PATTERN_MEANING_ENTRYPOINT  "xmip_topology_pattern_meaning_v1"
+#define XMIP_TOPOLOGY_RELATION_MEANING_ENTRYPOINT "xmip_topology_relation_meaning_v1"
+
+/*
  * A curve: a node's throughput over time, as the file a publisher writes
  * beside its publication (ADR-0029), read by the one reader there is
  * (observe::Curve). The same handle rules as above: xmip_curve_read_v1 hands

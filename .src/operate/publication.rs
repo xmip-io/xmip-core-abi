@@ -41,6 +41,10 @@ pub const ORIGIN_WORDS_ENTRYPOINT: &str = "xmip_topology_origin_words_v1";
 pub const PATTERN_WORDS_ENTRYPOINT: &str = "xmip_topology_pattern_words_v1";
 /// What a relation is called: `observe::Relation::word` and `name`.
 pub const RELATION_WORDS_ENTRYPOINT: &str = "xmip_topology_relation_words_v1";
+/// What a pattern's line means: `observe::Pattern::meaning`.
+pub const PATTERN_MEANING_ENTRYPOINT: &str = "xmip_topology_pattern_meaning_v1";
+/// What a relation's line means: `observe::Relation::meaning`.
+pub const RELATION_MEANING_ENTRYPOINT: &str = "xmip_topology_relation_meaning_v1";
 
 /// A curve (a node's throughput over time), `observe::Curve::read`, into a
 /// handle.
@@ -300,6 +304,9 @@ pub type FromToFn = unsafe extern "C" fn(
 pub type TopologyWordsFn =
     unsafe extern "C" fn(value: i32, out_word: *mut Str, out_name: *mut Str) -> i32;
 
+/// What a line of a pattern or a relation means, one static sentence.
+pub type TopologyMeaningFn = unsafe extern "C" fn(value: i32, out_meaning: *mut Str) -> i32;
+
 /// Header section 8. Where one drawn thing stands, its id borrowed from the
 /// publication, `x` and `y` from zero to one.
 #[repr(C)]
@@ -367,6 +374,14 @@ mod tests {
             (
                 "XMIP_TOPOLOGY_PATTERN_WORDS_ENTRYPOINT",
                 PATTERN_WORDS_ENTRYPOINT,
+            ),
+            (
+                "XMIP_TOPOLOGY_PATTERN_MEANING_ENTRYPOINT",
+                PATTERN_MEANING_ENTRYPOINT,
+            ),
+            (
+                "XMIP_TOPOLOGY_RELATION_MEANING_ENTRYPOINT",
+                RELATION_MEANING_ENTRYPOINT,
             ),
             ("XMIP_CURVE_READ_ENTRYPOINT", CURVE_READ_ENTRYPOINT),
             ("XMIP_CURVE_POINTS_ENTRYPOINT", CURVE_POINTS_ENTRYPOINT),
