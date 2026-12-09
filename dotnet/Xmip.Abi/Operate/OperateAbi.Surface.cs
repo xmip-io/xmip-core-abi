@@ -25,6 +25,9 @@ public static partial class OperateAbi
     /// <summary>How a surface stands, nothing asked of a node.</summary>
     public const string SurfaceStandingEntrypoint = "xmip_surface_standing_v1";
 
+    /// <summary>The publication a surface answers from, as TOML.</summary>
+    public const string SurfacePublishedEntrypoint = "xmip_surface_published_v1";
+
     /// <summary>Whether a surface answers now.</summary>
     public const string SurfaceAnswersEntrypoint = "xmip_surface_answers_v1";
 

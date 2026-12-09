@@ -22,6 +22,9 @@ pub const FREE_ENTRYPOINT: &str = "xmip_surface_free_v1";
 pub const SOURCE_ENTRYPOINT: &str = "xmip_surface_source_v1";
 /// `xmip_surface_standing_v1`: how a surface stands, nothing asked.
 pub const STANDING_ENTRYPOINT: &str = "xmip_surface_standing_v1";
+/// `xmip_surface_published_v1`: the publication a surface answers from, as
+/// TOML.
+pub const PUBLISHED_ENTRYPOINT: &str = "xmip_surface_published_v1";
 /// `xmip_surface_answers_v1`: whether a surface answers now.
 pub const ANSWERS_ENTRYPOINT: &str = "xmip_surface_answers_v1";
 /// `xmip_surface_read_v1`: what a surface read, where it changed.
@@ -154,6 +157,7 @@ mod tests {
             ("SOURCE", SOURCE_ENTRYPOINT),
             ("ANSWERS", ANSWERS_ENTRYPOINT),
             ("STANDING", STANDING_ENTRYPOINT),
+            ("PUBLISHED", PUBLISHED_ENTRYPOINT),
             ("READ", READ_ENTRYPOINT),
             ("WAIT", WAIT_ENTRYPOINT),
             ("ACT", ACT_ENTRYPOINT),

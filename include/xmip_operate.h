@@ -2431,13 +2431,16 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *   open  report, parameter and row (each optional), configuration (a
  *         path: a node's configuration, or a cluster's cluster.xmip, told
  *         apart by what it holds), node (the node a cluster.xmip is sliced
- *         for), program, directory: the Report's Quest probes that
- *         configuration and changes nothing. A report that cannot be opened
- *         - none, not yet available, quick, or a parameter it does not take
- *         - is refused before the configuration is read. The probe is
- *         audited under program in directory, by section 9's rule, as
- *         action quest.probe, finished, information, with the properties
- *         report, parameter, node and took_ms. Answered:
+ *         for), publication (optional: the TOML text of a publication the
+ *         surface holds, section 8's, a node's own or its cluster's
+ *         gathered one; read by the Firewall Report alone, every other
+ *         Report ignoring it), program, directory: the Report's Quest
+ *         probes that configuration and changes nothing. A report that
+ *         cannot be opened - none, not yet available, quick, or a parameter
+ *         it does not take - is refused before the configuration is read.
+ *         The probe is audited under program in directory, by section 9's
+ *         rule, as action quest.probe, finished, information, with the
+ *         properties report, parameter, node and took_ms. Answered:
  *
  *   {"report","parameter"?,"node","row","took_ms",...}
  *
@@ -2469,24 +2472,37 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *         with how many requirements are in it; state is evidence, gap or
  *         not applicable; requirement is there where row names one.
  *         The Firewall Report's, which takes no parameter, its row a
- *         crossing, read at two levels - the node with its tally, and a row
- *         per crossing, each already in full - its columns node, direction,
- *         protocol, place (its heading Port or path), peer and state (its
- *         heading Result):
+ *         crossing, read at two levels - the cluster's nodes, with a tally
+ *         of each state, and a row per crossing, each already in full - its
+ *         columns node, direction, protocol, place (its heading Port or
+ *         path), peer (Other side), firewall, attempts, refused, last (Last
+ *         attempt) and state:
  *
  *   "title","tally":[{"state","count"}],"columns":[...],
- *   "rows":[{"node","direction","protocol","place","peer","state","says"}]
+ *   "rows":[{"node","direction","protocol","place","peer","firewall",
+ *            "attempts","refused","last","state","says"}]
  *
- *         Each row is one crossing the node makes, as the cluster's file
+ *         Each row is one crossing a node makes, as the cluster's file
  *         places its work and the firewall it names in [environment]
- *         firewall, a file beside it, opens it: every TCP port the node
- *         listens on or reaches and every path a file-based Location
- *         touches. direction is inbound (peer reaches node) or outbound
- *         (node reaches peer); place a port number or a path; peer a node
- *         or a far end, or "any far end" where no firewall is declared;
- *         protocol "not declared" where no opening says one. state is what
- *         trying it found: open, reachable, refused or not tried, the
- *         tally's order; says, the words of the try. A node's own
+ *         firewall, a file beside it, opens or shuts it: every TCP port a
+ *         node listens on or reaches and every path a file-based Location
+ *         touches. A cluster's file gives the crossings of every node it
+ *         declares; node only slices its configuration. node is the node's
+ *         name, not its scope; direction inbound (peer reaches node) or
+ *         outbound (node reaches peer); place a port number or a path; peer
+ *         a node or a far end, or "any far end" where no firewall is
+ *         declared; protocol "not declared" where no opening says one;
+ *         firewall open, closed or not declared. attempts and refused are
+ *         how many times the publication says the crossing was attempted
+ *         and refused, last when it was last attempted (RFC 3339, UTC),
+ *         each null where its attempts are not counted. state is, in the
+ *         tally's order, which is the rows' too: refused (attempted and
+ *         refused at least once), undeclared (attempted, and no opening
+ *         names it), unused (open, never attempted), used (open, attempted,
+ *         never refused), closed (shut, never attempted), not declared (no
+ *         firewall declares it, never attempted) or not counted (a crossing
+ *         inside the cluster, or no publication given); says, the row in
+ *         words. Without a publication nothing is counted. A node's own
  *         configuration names no firewall and makes no crossing to a far
  *         end. A row named is refused: "the Firewall Report shows each
  *         crossing in full in its rows and opens none further, '<row>'
@@ -2827,6 +2843,12 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                whether its file is there), why not, and
  *                                whether it follows its clusters gathered
  *                                view; nothing asked of a node.
+ *   xmip_surface_published_v1    the publication it answers from now as
+ *                                TOML, as its publisher writes it (section
+ *                                8), empty where nothing was published;
+ *                                input and argument unused, nothing asked
+ *                                of a node. What a surface opens the
+ *                                Firewall Report with (section 25).
  *   xmip_surface_act_v1          input {"node","noun","target","act"}, the
  *                                runtime's words: {"outcome","said"},
  *                                outcome XMIP_ACTED_* (28.3).
@@ -2927,6 +2949,7 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 #define XMIP_SURFACE_SOURCE_ENTRYPOINT         "xmip_surface_source_v1"
 #define XMIP_SURFACE_ANSWERS_ENTRYPOINT        "xmip_surface_answers_v1"
 #define XMIP_SURFACE_STANDING_ENTRYPOINT       "xmip_surface_standing_v1"
+#define XMIP_SURFACE_PUBLISHED_ENTRYPOINT      "xmip_surface_published_v1"
 #define XMIP_SURFACE_READ_ENTRYPOINT           "xmip_surface_read_v1"
 #define XMIP_SURFACE_WAIT_ENTRYPOINT           "xmip_surface_wait_v1"
 #define XMIP_SURFACE_ACT_ENTRYPOINT            "xmip_surface_act_v1"
