@@ -1334,14 +1334,15 @@ typedef XmipStatus (*XmipEventUnheardFn)(uint8_t *out, size_t cap, size_t *out_l
  * the scope the caller says this process publishes at.
  * XMIP_OK; XMIP_E_MALFORMED when node is not UTF-8.
  *
- * xmip_event_subscription_act_v1 applies act - pause, resume or remove,
- * exact - to Event subscription id in this process's hub, by who. Paused, it
- * keeps queuing up to its capacity and hands nothing over, a full queue
+ * xmip_event_subscription_act_v1 takes action - one of the Event
+ * subscription type's, by its typed identifier (section 30): Pause, Resume or
+ * Remove - on Event subscription id in this process's hub, by who.
+ * Paused, it keeps queuing up to its capacity and hands nothing over, a full queue
  * counting what it refused as missed; resumed, it hands over what queued;
  * removed, it is unsubscribed and its holder's next drain finds it closed.
  * XMIP_OK with what came of it in said, one sentence; XMIP_E_NOT_FOUND with
  * the refusal, opening REFUSED, when no subscription of that number is held;
- * XMIP_E_INVALID with the refusal for a word that is no act.
+ * XMIP_E_INVALID with the refusal for no action the type declares.
  *
  * A surface reading a publication touches no node and acts on none: an act
  * is asked at a node's door, through section 17's act and Xmip Storage
@@ -1355,7 +1356,7 @@ typedef XmipStatus (*XmipEventUnheardFn)(uint8_t *out, size_t cap, size_t *out_l
  */
 typedef XmipStatus (*XmipEventSubscriptionsFn)(XmipScope node, uint8_t *out, size_t cap,
                                                size_t *out_len);
-typedef XmipStatus (*XmipEventSubscriptionActFn)(uint64_t id, XmipStr act, XmipStr who,
+typedef XmipStatus (*XmipEventSubscriptionActFn)(uint64_t id, uint32_t action, XmipStr who,
                                                  uint8_t *said, size_t said_cap,
                                                  size_t *said_len);
 typedef XmipStatus (*XmipPublicationEventSubscriptionsFn)(const XmipPublication *publication,
@@ -1580,7 +1581,7 @@ typedef XmipStatus (*XmipPublicationDeadMessagesFn)(const XmipPublication *publi
 #define XMIP_PUBLICATION_DEAD_MESSAGES_ENTRYPOINT "xmip_publication_dead_messages_v1"
 
 /*
- * 16. The Messages that failed, listed; Retry and Dismiss (runtime-model.md
+ * 16. The Messages that failed, listed; Resume and Dismiss (runtime-model.md
  * section 13; ADR-0013, amendment 2026-08-26).
  *
  * A Message travels to one Send Port on each Journey - a Send Port Group's
@@ -1629,14 +1630,16 @@ typedef XmipStatus (*XmipPublicationDeadMessagesFn)(const XmipPublication *publi
  * xmip_publication_failed_messages_v1 lists what a read publication (section
  * 8) carries, next null. XMIP_E_INVALID for no handle.
  *
- * Retry writes a failed Message Active, its tries begun anew, and moves it
+ * Resume, the Journey's action (section 30; ADR-0052, amendment
+ * 2026-12-09: Retry is Resume, one act), writes a failed Message Active,
+ * its tries begun anew, and moves it
  * to the end of its Send Port's queue, from where it is sent again; where it
  * blocks a Sequential Send Port it keeps its place. Dismiss writes it
  * Dismissed - terminal, its history, Message and Stream kept - and takes it
  * out of the queue, so a Sequential Port's next of its order key goes. Each
  * is one write under a claim, audited with who acted, and each is asked at
- * a node's door, noun message, target the Journey's identifier, through
- * section 17's act and Xmip Storage (ADR-0014, amendment 2026-11-13).
+ * a node's door by the Journey's identifier, through
+ * section 30's act and Xmip Storage (ADR-0014, amendment 2026-11-13).
  *
  * Optional symbols, as section 7's are; XMIP_OPERATE_VERSION is unchanged.
  */
@@ -1763,13 +1766,12 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * another than the handle follows; XMIP_E_INVALID for no handle, or a
  * follows that is none of the three.
  *
- * xmip_remote_act_v1 asks the node to apply act to the noun called target
- * of the node at node - noun subscription with a Subscription's name and
- * the act pause or resume (section 14), event-subscription with an Event
- * subscription's number and the act pause, resume or remove (section 11),
- * dead-message with a Message's identifier and the act replay (section 15),
- * or message with a Journey's identifier and the act retry or dismiss
- * (section 16) - as the identity the certificate proves, or on the local endpoint the
+ * xmip_remote_act_v1 asks the node to take action - a typed identifier of
+ * section 30 - on each of objects, the JSON array [{"target","expected"}]
+ * of objects of the node at node, each what it is called there (a
+ * Subscription's name, a Message's or a Journey's identifier) and the
+ * state its asker found it in, empty for none, in one call - as the
+ * identity the certificate proves, or on the local endpoint the
  * user the operating system says this process runs as; no name crosses. The node admits
  * it by the role it grants that identity (section 18) and audits it, taken
  * or refused. Where caller is a handle this process holds a caller by
@@ -1788,19 +1790,23 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * side's, audits who and through, and is told when the last holder lets
  * the caller go (Unvouch). 0 is this side itself, and so is a caller the
  * operating system proved for this process. A caller that is no one, or a
- * node that relays for no one, is refused: XMIP_E_AUTH, the refusal in
- * said. The node asked is the act's door: it writes the act to Xmip
- * Storage, asked of the node at node, which takes it - where that node
- * runs in the door's process, or the door declares the operational role;
- * any other door refuses it, naming the role - and holds the call while
- * that node decides it, at most its [tuning] operate_act (ADR-0014,
- * amendment 2026-11-13). XMIP_OK taken; XMIP_E_AGAIN asked: written to
- * Xmip Storage and not taken yet, its node taking it as soon as it runs,
- * never expiring - not a failure; XMIP_E_AUTH refused by role;
- * XMIP_E_NOT_FOUND refused by the node or the door, opening REFUSED;
- * XMIP_E_INVALID no act the noun takes; XMIP_E_IO, opening FAILED, Xmip
- * Storage did not answer and nothing changed; XMIP_E_UNAVAILABLE the node
- * did not answer. The sentence in said.
+ * node that relays for no one, is refused: every object XMIP_E_AUTH, the
+ * refusal its sentence. The node asked is the act's door: it writes an act
+ * per object to Xmip Storage, asked of the node at node, which takes each
+ * - where that node runs in the door's process, or the door declares the
+ * operational role; any other door refuses it, naming the role - and holds
+ * the call while that node decides them, at most its [tuning] operate_act
+ * for all (ADR-0014, amendment 2026-11-13). The node that owns them checks
+ * each is still what its asker found it as, and refuses it where it is not,
+ * nothing done. XMIP_OK with what came of each in out as JSON,
+ * {"results":[{"target","status","said"}]} in the objects' order, status
+ * per object: XMIP_OK taken; XMIP_E_AGAIN asked: written to Xmip Storage
+ * and not taken yet, its node taking it as soon as it runs, never expiring
+ * - not a failure; XMIP_E_AUTH refused by role; XMIP_E_NOT_FOUND refused by
+ * the node or the door, opening REFUSED; XMIP_E_INVALID no action Xmip
+ * declares; XMIP_E_IO, opening FAILED, Xmip Storage did not answer and
+ * nothing changed. XMIP_E_UNAVAILABLE, the reason in out, the node did not
+ * answer; XMIP_E_MALFORMED for objects that do not read.
  *
  * xmip_remote_end_v1 ends the follow and wakes every wait, from any
  * thread, while a call may still be in flight on another; a binding asks
@@ -1867,8 +1873,8 @@ typedef XmipStatus (*XmipRemoteWaitFn)(const XmipRemote *remote, uint32_t follow
                                        uint32_t *out_follows, uint8_t *reason, size_t cap,
                                        size_t *reason_len);
 typedef XmipStatus (*XmipRemoteActFn)(const XmipRemote *remote, uint64_t caller, XmipScope node,
-                                      XmipStr noun, XmipStr target, XmipStr act, uint8_t *said,
-                                      size_t cap, size_t *said_len);
+                                      uint32_t action, XmipStr objects, uint8_t *out,
+                                      size_t cap, size_t *out_len);
 typedef void (*XmipRemoteEndFn)(const XmipRemote *remote);
 typedef void (*XmipRemoteFreeFn)(XmipRemote *remote);
 typedef XmipStatus (*XmipOperateServeFn)(XmipStr listen, XmipStr certificate, XmipStr key,
@@ -2794,12 +2800,11 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                whether its file is there), why not, and
  *                                whether it follows its clusters gathered
  *                                view; nothing asked of a node.
- *   xmip_surface_act_v1          input {"node","noun","target","act"}, the
- *                                runtime's words: {"outcome","said"},
- *                                outcome XMIP_ACTED_* (28.3).
- *   xmip_surface_act_message_v1  input {"scope","journey","act"}: an act on a
- *                                failed Message, asked of the node the scope
- *                                is on: {"node","outcome","said"}.
+ *   xmip_surface_act_v1          input {"action","objects":[{"node","target",
+ *                                "expected"}]}, an action on objects of its
+ *                                type (section 30), each node asked once:
+ *                                {"results":[{"node","target","outcome",
+ *                                "said"}]}, outcome XMIP_ACTED_* (28.3).
  *   xmip_surface_control_v1      input {"scope","action","who"}, action pause
  *                                or resume: {"applied","result"}.
  *   xmip_surface_failed_v1       input {"scope","from","most"}: section 16's
@@ -2897,7 +2902,6 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 #define XMIP_SURFACE_READ_ENTRYPOINT           "xmip_surface_read_v1"
 #define XMIP_SURFACE_WAIT_ENTRYPOINT           "xmip_surface_wait_v1"
 #define XMIP_SURFACE_ACT_ENTRYPOINT            "xmip_surface_act_v1"
-#define XMIP_SURFACE_ACT_MESSAGE_ENTRYPOINT    "xmip_surface_act_message_v1"
 #define XMIP_SURFACE_CONTROL_ENTRYPOINT        "xmip_surface_control_v1"
 #define XMIP_SURFACE_FAILED_ENTRYPOINT         "xmip_surface_failed_v1"
 #define XMIP_SURFACE_SECRETS_ENTRYPOINT        "xmip_surface_secrets_v1"
@@ -2928,9 +2932,6 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          directory has none to read, and what the process
  *                          stage says where it holds Subscriptions alone.
  *                          XMIP_E_INVALID for another.
- *   xmip_act_word_v1       the word an act, XMIP_ACT_* in observe::Act's
- *                          order, crosses to a node as (section 17's
- *                          xmip_remote_act_v1). XMIP_E_INVALID for another.
  *   xmip_act_outcome_v1    what came of an act whose export answered a
  *                          status: XMIP_OK taken, XMIP_E_AGAIN asked, any
  *                          other refused (XMIP_ACTED_*), and its word.
@@ -3018,13 +3019,6 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 #define XMIP_PHRASE_NO_AUDIT_DIRECTORY 1
 #define XMIP_PHRASE_NO_WORK_PROCESS    2
 
-#define XMIP_ACT_PAUSE   0
-#define XMIP_ACT_RESUME  1
-#define XMIP_ACT_REMOVE  2
-#define XMIP_ACT_REPLAY  3
-#define XMIP_ACT_RETRY   4
-#define XMIP_ACT_DISMISS 5
-
 #define XMIP_ACTED_TAKEN     0
 #define XMIP_ACTED_ASKED     1
 #define XMIP_ACTED_REFUSED   2
@@ -3089,7 +3083,6 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
                                         size_t *out_len);
 
 #define XMIP_PHRASE_ENTRYPOINT          "xmip_phrase_v1"
-#define XMIP_ACT_WORD_ENTRYPOINT        "xmip_act_word_v1"
 #define XMIP_ACT_OUTCOME_ENTRYPOINT     "xmip_act_outcome_v1"
 #define XMIP_STATUS_MEANING_ENTRYPOINT  "xmip_status_meaning_v1"
 #define XMIP_BOUNDARIES_ENTRYPOINT      "xmip_boundaries_v1"
@@ -3152,7 +3145,7 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * the key, each value it keeps of its own; code and reason the error no
  * scope caught and why, and failed_by the Journey whose turn failed it,
  * empty where it has not failed; history the Messages it handled, oldest
- * first - what (started, arrived, due, made, published, failed, retried or
+ * first - what (started, arrived, due, made, published, failed, resumed or
  * dismissed), the Message and the Journey of the turn - the newest
  * sixty-four, earlier how many came before them; turns how many it has
  * taken; updated_unix_nanos when Xmip Storage last wrote it.
@@ -3169,13 +3162,13 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * xmip_publication_instances_v1 lists what a read publication (section 8)
  * carries. XMIP_E_INVALID for no handle.
  *
- * A Message that failed at a Work Process takes section 16's acts, Retry
- * and Dismiss, noun message, target its Journey's identifier, asked at a
- * node's door through section 17's act and Xmip Storage, and applied by
- * the node that runs the Work Process. Where its turn failed an Instance,
- * Retry takes that turn again from where the Instance stood before it,
- * every other Message of its key waiting until then, and Dismiss ends the
- * Instance, its keys let go.
+ * A Message that failed at a Work Process has a Journey that failed, which
+ * takes the Journey's actions (section 30), Resume and Dismiss, by its
+ * Journey's identifier, asked at a node's door and applied by the node
+ * that runs the Work Process. Where its turn failed an Instance, Resume
+ * takes that turn again from where the Instance stood before it, every
+ * other Message of its key waiting until then, and Dismiss ends the
+ * Instance, its keys let go. An Instance has no action of its own.
  *
  * Optional symbols, as section 7's are; XMIP_OPERATE_VERSION is unchanged.
  */
@@ -3186,6 +3179,94 @@ typedef XmipStatus (*XmipPublicationInstancesFn)(const XmipPublication *publicat
 
 #define XMIP_INSTANCES_ENTRYPOINT             "xmip_instances_v1"
 #define XMIP_PUBLICATION_INSTANCES_ENTRYPOINT "xmip_publication_instances_v1"
+
+/* ===================================================================== */
+/* 30. Actions: what the type of an object does                          */
+/* ===================================================================== */
+
+/*
+ * An action belongs to the type of an object; the type implements the trait
+ * that declares its actions (ADR-0052, amendment 2026-12-09; observe::action,
+ * the trait Actionable). A Report or a view only finds objects; whatever
+ * found one, the same actions apply to it. Each action is declared once, as
+ * static data, on its type, and crosses as a typed identifier, never a name:
+ * a uint32_t, the type's number in the high sixteen bits and the action's
+ * number on it in the low sixteen. Types 1 to 0x7FFF are Xmip's, 0x8000 and
+ * up a module's.
+ *
+ * Its kind is closed, a number:
+ *   XMIP_ACTION_KIND_ACT                taken at the node that owns the
+ *                                       object, through its door;
+ *   XMIP_ACTION_KIND_CONFIGURE          a change to cluster.xmip, signed and
+ *                                       rolled out the usual way: never a
+ *                                       patch of a running node;
+ *   XMIP_ACTION_KIND_OUTSIDE            what changes what a machine trusts,
+ *                                       its firewall rules included, done by
+ *                                       the machine's owner (ADR-0034);
+ *   XMIP_ACTION_KIND_NOT_YET_AVAILABLE  declared, so a surface shows it, and
+ *                                       taken nowhere yet.
+ *
+ * xmip_action_types_v1 writes every type Xmip declares and its actions, the
+ * descriptor every surface draws its action bar from, as JSON into out as
+ * UTF-8, its true byte length in out_len whether or not it fit:
+ *
+ *   {"types":[{"number","word","name","called","audited","key",
+ *              "actions":[{"id","kind","kind_number","name","word","says",
+ *                          "who","when":[...],"otherwise":[[state,why]]}]}]}
+ *
+ * number is the type's, word how a line names it (message, journey,
+ * subscription, event-subscription, send-port, receive-location, setting,
+ * identity, firewall-crossing), name and called how a person reads it (a
+ * Message; Messages are listed by their identifier, key); audited what an
+ * act on one is audited under before the action's word (journey.resume,
+ * event.pause); id the action's
+ * typed identifier, kind its word and kind_number its number; name and word
+ * how a person and a line call it; says what it does; who may take it;
+ * when the states it applies in, every state where empty; otherwise each
+ * state it is greyed in, and why. Pure, as section 7: static, any thread,
+ * before, during and without a node. XMIP_OK.
+ *
+ * xmip_action_preview_v1 is what a surface shows before an operator
+ * confirms: input {"action","objects":[{"node","target","state"}]}, each
+ * object where it is, what it is called there and the state it was found
+ * in. Written into out as JSON:
+ *
+ *   {"action","type","kind","name","asks","acts",
+ *    "objects":[{"node","target","applies","said"}]}
+ *
+ * asks the one sentence a confirmation asks; acts how many of the objects
+ * it applies to; per object, applies true or false and said why not, the
+ * reason a surface greys it with ("not while it is paused"). An action that
+ * is no act is greyed on every object, said in its own words: a Configure
+ * says what to change in cluster.xmip, an Outside who does it. Pure.
+ * XMIP_OK; XMIP_E_INVALID with the refusal for no action Xmip declares or
+ * an input that does not read.
+ *
+ * The act is asked through a surface (section 28.2), xmip_surface_act_v1,
+ * input {"action","objects":[{"node","target","expected"}]} - expected the
+ * state the object was found in, empty for none - answering
+ *
+ *   {"results":[{"node","target","outcome","said"}]}
+ *
+ * in the objects' order, outcome XMIP_ACTED_* (28.3) and said the node's
+ * sentence. The surface asks each node once, carrying every object of that
+ * node (section 17's xmip_remote_act_v1). The node that owns each object
+ * decides: it checks the role, checks the object is still what its asker
+ * found it as and refuses it where it is not, nothing done, and acts, in
+ * one step, audited there per object with who acted. Only the Operator
+ * role acts; every role sees every action.
+ */
+#define XMIP_ACTION_KIND_ACT               0
+#define XMIP_ACTION_KIND_CONFIGURE         1
+#define XMIP_ACTION_KIND_OUTSIDE           2
+#define XMIP_ACTION_KIND_NOT_YET_AVAILABLE 3
+
+typedef XmipStatus (*XmipActionTypesFn)(uint8_t *out, size_t cap, size_t *out_len);
+typedef XmipStatus (*XmipActionPreviewFn)(XmipStr input, uint8_t *out, size_t cap,
+                                          size_t *out_len);
+
+#define XMIP_ACTION_TYPES_ENTRYPOINT   "xmip_action_types_v1"
+#define XMIP_ACTION_PREVIEW_ENTRYPOINT "xmip_action_preview_v1"
 
 #ifdef __cplusplus
 }
