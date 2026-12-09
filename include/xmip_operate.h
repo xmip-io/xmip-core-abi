@@ -224,7 +224,8 @@ typedef struct {
     /*
      * The first operations on this boundary that act rather than read. Pause
      * everything at and beneath a scope - one Receive Location, one Send
-     * Location, a whole stage on a node. While paused it publishes YELLOW,
+     * Location, every Receive Port on a node at <node>/ReceivePort (ADR-0027,
+     * amendment 2026-12-09). While paused it publishes YELLOW,
      * severity 30, evidence "paused by <who>", and its counts stop; resume
      * puts back what was there. XMIP_E_NOT_FOUND when the scope names
      * nothing. `who` is the operator, for the evidence line. Added 2026-09-05,
@@ -359,16 +360,20 @@ typedef XmipStatus (*XmipScopePartsFn)(XmipScope scope,
  * Where a scope sits: the node it is on in *out_node, the segment after the
  * node marker beneath the cluster (xmip:///<cluster>/node/<name>, ADR-0053),
  * borrowed from scope; and the stage of the message path it is on in
- * *out_stage, the first stage word beneath its node or, on no node, beneath
- * its cluster, static. Each is empty where there is none: the cluster is
- * never a node, and a cluster's or a node's name is never a stage.
+ * *out_stage, the stage of the first artifact kind beneath its node or, on
+ * no node, beneath its cluster - receive for ReceivePort, process for
+ * WorkProcess (node::artifact::ArtifactKind::stage; ADR-0027, amendment
+ * 2026-12-09) - its word, static. Each is empty where there is none: the
+ * cluster is never a node, and a cluster's or a node's name is never a
+ * stage.
  */
 typedef XmipStatus (*XmipScopeNodeFn)(XmipScope scope, XmipStr *out_node,
                                       XmipStr *out_stage);
 
 /*
- * The stage words, in message-path order: the segments a scope names a stage
- * by. Static.
+ * The stage words, in message-path order: what a stage is called in an
+ * Event's type, a unit's declaration and *out_stage above; no scope's
+ * segment since 2026-12-09 (ADR-0027, amendment 2026-12-09). Static.
  */
 typedef XmipStatus (*XmipStageWordsFn)(XmipStr *out, size_t cap, size_t *out_len);
 
@@ -475,7 +480,8 @@ typedef XmipStatus (*XmipCountedMeaningFn)(XmipCounted counted, XmipStr *out);
  * the stage takes (STREAMS at receive, JOURNEYS in process, MESSAGES at
  * send), whether an operator may pause it (*out 1 or 0: a Receive or Send
  * Location, never a Work Process), what a thing configured at it is called
- * - Receive Location, Subscription, Send Location - and its title, what a
+ * - Receive Location, Subscription, Send Port, node::Stage::configured's
+ * title - and its title, what a
  * person reads - Receive, Work Process, Send (both static; ADR-0027,
  * amendment 2026-11-11). XMIP_E_NOT_FOUND for a word that is no stage.
  */
@@ -1598,7 +1604,7 @@ typedef XmipStatus (*XmipPublicationDeadMessagesFn)(const XmipPublication *publi
  * A Message travels to one Send Port on each Journey - a Send Port Group's
  * Journeys are one per Port - and when every Send Location of its Port failed
  * its tries it is written Failed, with why, and waits in its Port's queue for an operator.
- * A node's publication carries, at <node>/send/<Port>, what the Port sent,
+ * A node's publication carries, at <node>/SendPort/<Port>, what the Port sent,
  * what failed, how many failed wait in its queue, and the last Message that
  * failed with why - Done while any waits, Fine once none does; and beside
  * its records, for every Port it sends, how many wait now (zero where none),
@@ -2633,13 +2639,20 @@ typedef XmipStatus (*XmipModuleProbeFn)(XmipStr library, uint8_t *out, size_t ca
  *   xmip_scope_index_children_v1  the scopes directly beneath one, worst
  *       first, in the fill shape; none beneath a scope the tree lacks.
  *   xmip_scope_index_list_v1    XMIP_SCOPE_LIST_STAGE_SCOPES, the scopes
- *       where the stage the argument names begins; _NODES, the names
- *       directly beneath the root; _MATCHING, the scopes the argument
- *       matches by the one wildcard (section 7): each in ordinal order, in
- *       the fill shape. XMIP_E_INVALID for another list.
- *   xmip_scope_index_label_v1   what a person reads a scope as: a stage
- *       where it begins by its title, else its segment; borrowed from the
- *       index, static, or from scope itself where the tree lacks it.
+ *       where the stage the argument names begins: each kind on it beneath
+ *       a node, <node>/ReceivePort for receive, by node in ordinal order
+ *       and on a node in the order the stage holds its kinds, a Receive
+ *       Port before a Receive Location; _NODES, the names directly beneath
+ *       the root; _MATCHING, the scopes the argument matches by the one
+ *       wildcard (section 7); _CONFIGURED, every scope of the kind
+ *       configured at the stage the argument names, each Receive Location
+ *       for receive (node::Stage::configured; ADR-0027, amendment
+ *       2026-12-09): these three in ordinal order; each in the fill shape.
+ *       XMIP_E_INVALID for another list.
+ *   xmip_scope_index_label_v1   what a person reads a scope as: a kind by
+ *       its title, Receive Port, a name decoded, as configured, else its
+ *       segment; borrowed from the index, static, or from scope itself
+ *       where the tree lacks it.
  *   xmip_scope_index_worst_at_stage_v1  the place of the worst record on a
  *       stage, -1 for none.
  *   xmip_scope_index_measure_v1  one figure at a scope as a measurement, its
@@ -2720,6 +2733,7 @@ typedef struct XmipFigures {
 #define XMIP_SCOPE_LIST_STAGE_SCOPES 1u
 #define XMIP_SCOPE_LIST_NODES 2u
 #define XMIP_SCOPE_LIST_MATCHING 3u
+#define XMIP_SCOPE_LIST_CONFIGURED 4u
 
 #define XMIP_SCOPE_RELATIVE_PARENT 1u
 #define XMIP_SCOPE_RELATIVE_NODE_SCOPE 2u
@@ -3014,7 +3028,11 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          "location", "name" | "id" | "message", "sort",
  *                          "order"}, for Instances {"location", "kind",
  *                          "work_process", "instance", "sort", "order"} -
- *                          kind work-process, receive-location or
+ *                          location any step of an Instance's URI
+ *                          (section 29's uri_steps), choosing every
+ *                          Instance at or beneath it, without its node the
+ *                          same on every node, each list given with its
+ *                          "port"; kind work-process, receive-location or
  *                          send-location, another refused;
  *                          out {"places":[...]}, each a place in the list
  *                          given, chosen and in order - for Event
@@ -3166,16 +3184,17 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * whether or not it fit:
  *
  *   {"work_process_instances":[{"node","kind","kind_name","work_process",
+ *     "port","uri","uri_steps":[{"kind","shown","uri","title"}],
  *     "failed_count",
  *     "failed":[{"journey","sequence","reason"}],
- *     "instances":[{"instance","heading","heading_title","state",
+ *     "instances":[{"instance","uri","uri_steps","state",
  *                   "waits_for","until_unix_nanos","correlations",
  *                   "code","reason","failed_by","values",
  *                   "history":[{"at_unix_nanos","what","message","journey"}],
  *                   "earlier",
  *                   "path":[{"step","node","definition","port",
  *                            "message","journey","at_unix_nanos",
- *                            "said"}],
+ *                            "said","uri"}],
  *                   "path_shown","path_title","updated_unix_nanos",
  *                   "started_unix_nanos","stopped_unix_nanos",
  *                   "duration_nanos","duration"}]}]}
@@ -3183,17 +3202,27 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * node is the scope of the node that runs the Definition; kind
  * work-process, receive-location or send-location, and kind_name that as a
  * person reads it - Work Process, Receive Location, Send Location - and
- * work_process the Definition's configured name; failed_count how many
- * Messages that failed wait in
+ * work_process the Definition's configured name; port the Port a Location
+ * belongs to - a Receive Location's Receive Port, a Send Location's Send
+ * Port - empty for a Work Process; uri the Definition's complete Xmip URI on
+ * its node, in ADR-0027's layout of 2026-10-06 - xmip:///<cluster>/node/
+ * <node>, then ReceivePort/<name>/ReceiveLocation/<name>,
+ * WorkProcess/<name> or SendPort/<name>/SendLocation/<name>, each name
+ * percent-encoded as a segment holds it - and uri_steps each step a person
+ * drills it by, top first: kind cluster, node or the artifact's segment
+ * word, shown its segments with the name as configured, uri the URI up to
+ * it, and title what it is and what lies beneath it, its tooltip
+ * (operate::surface::instance_uri; ADR-0066, amendment 2026-12-09);
+ * failed_count how many Messages that failed wait in
  * its queue now, and failed the oldest of them, each its Journey's
  * identifier - the one an act names - its place in the queue and why.
  * instances are newest written first: instance its identifier, the Journey
  * of the Message that started it - a Receive Location's the Message it
- * received, a Send Location's the Journey it sent on; heading what every
- * surface heads it with - its kind_name, its Definition's name, then its
- * identifier after a middle dot - and heading_title the tooltip beside it,
- * saying what each part is, which a text surface shows beside the heading
- * (ADR-0066, amendment 2026-12-08); state running, waiting, failed,
+ * received, a Send Location's the Journey it sent on; uri and uri_steps its
+ * complete Xmip URI, its Definition's with Instance/<identifier> beneath,
+ * by which every surface names it, and its steps, each a place to drill to
+ * (the owner, 2026-12-09: "A guid does not tell a person what it is. A
+ * complete Xmip Uri does, drillable"); state running, waiting, failed,
  * dismissed - an operator dismissed the Message that failed it - or
  * completed; waits_for message, time, "message or time", or empty, and
  * until_unix_nanos its earliest deadline or null; correlations and values
@@ -3206,11 +3235,13 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * sixty-four, earlier how many came before them; path each step a Message
  * of it took, oldest first - step received, work-processed or sent, the
  * node that took it, the Definition - a send's Send Location, the one its
- * Send Port's failover took - port a send's Send Port, the Message, the
- * Journey (empty for a Message received), when, and said, the step in
- * words, "received at OrdersIn on RX1", "sent by Billing through
- * BillingHttps on TX3" - and path_shown each step's node by its name, "RX1 ›
- * WP1 › TX3", and path_title each step's words joined the same way, the
+ * Send Port's failover took - port its Location's Port, a receive's Receive
+ * Port and a send's Send Port, the Message, the Journey (empty for a
+ * Message received), when, said, the step in words, "received at OrdersIn
+ * on RX1", "sent by Billing through BillingHttps on TX3", and uri, the
+ * Definition's URI on the node that took it - and path_shown each step's
+ * node by its name, "RX1 › WP1 › TX3", and path_title each step's words
+ * joined the same way, the
  * tooltip beside it (operate::surface::instance_path; ADR-0066, amendment
  * 2026-12-09); updated_unix_nanos when Xmip Storage last wrote it;
  * started_unix_nanos when the Message that started it was handled,

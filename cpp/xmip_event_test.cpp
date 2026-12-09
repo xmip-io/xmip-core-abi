@@ -69,7 +69,7 @@ void a_program_subscribing_names_no_party_of_its_own(Library &xmip,
 }
 
 void an_event_published_here_crosses_whole(const Library &xmip) {
-    check(xmip.publish(raised("xmip:///cpp-proven/node/n1/receive/orders")) == 0,
+    check(xmip.publish(raised("xmip:///cpp-proven/node/n1/ReceiveLocation/orders")) == 0,
           "an Event is published, and no subscription here takes it");
     Draft malformed = raised("xmip:///cpp-proven/node/n1");
     malformed.journey = "not a uuid";

@@ -136,7 +136,7 @@ public final class EventBindingTest {
     }
 
     private static void anEventPublishedHereCrossesWhole(Library xmip) {
-        String scope = "xmip:///java-proven/node/n1/receive/orders";
+        String scope = "xmip:///java-proven/node/n1/ReceiveLocation/orders";
         Event raised = new Event("", "se.xmip.receive.failure", 0, Action.RECEIVE,
                 Outcome.FAILURE, scope, "", "", "", "", "", "orders", "",
                 Map.of("status", "refused"));

@@ -104,6 +104,9 @@ pub mod list {
     pub const NODES: u32 = 2;
     /// The scopes the pattern the argument is matches.
     pub const MATCHING: u32 = 3;
+    /// Every scope of the kind the stage the argument names configures: each
+    /// Receive Location, Subscription or Send Port (`node::Stage::configured`).
+    pub const CONFIGURED: u32 = 4;
 }
 
 /// Which scope `xmip_scope_relative_v1` answers.
@@ -261,6 +264,7 @@ mod tests {
             ("XMIP_SCOPE_LIST_STAGE_SCOPES", list::STAGE_SCOPES),
             ("XMIP_SCOPE_LIST_NODES", list::NODES),
             ("XMIP_SCOPE_LIST_MATCHING", list::MATCHING),
+            ("XMIP_SCOPE_LIST_CONFIGURED", list::CONFIGURED),
             ("XMIP_SCOPE_RELATIVE_PARENT", relative::PARENT),
             ("XMIP_SCOPE_RELATIVE_NODE_SCOPE", relative::NODE_SCOPE),
             ("XMIP_SCOPE_RELATIVE_NAME", relative::NAME),
