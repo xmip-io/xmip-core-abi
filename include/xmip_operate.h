@@ -2812,11 +2812,15 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  * answer, XMIP_E_INVALID with the refusal, one sentence. An act is taken
  * once: ask with room for its answer, not again.
  *   xmip_surface_source_v1       where its answers come from, in words.
- *   xmip_surface_standing_v1     {"connected","reason","gathers"}: whether its
- *                                node answered when last asked (a snapshot:
- *                                whether its file is there), why not, and
- *                                whether it follows its clusters gathered
- *                                view; nothing asked of a node.
+ *   xmip_surface_standing_v1     {"connected","reason","gathers","declines"}:
+ *                                whether its node answered when last asked
+ *                                (a snapshot: whether its file is there),
+ *                                why not, whether it follows its clusters
+ *                                gathered view, and why it declines every
+ *                                act - a snapshot's words - empty where an
+ *                                act is asked at a node's door, so a
+ *                                surface offers no act it would only
+ *                                decline; nothing asked of a node.
  *   xmip_surface_act_v1          input {"action","objects":[{"node","target",
  *                                "expected"}]}, an action on objects of its
  *                                type (section 30), each node asked once:
@@ -3221,7 +3225,7 @@ typedef XmipStatus (*XmipPublicationInstancesFn)(const XmipPublication *publicat
 
 /*
  * An action belongs to the type of an object; the type implements the trait
- * that declares its actions (ADR-0052, amendment 2026-12-09; observe::action,
+ * that declares its actions (ADR-0052, amendment 2026-12-09; xmip-core-action,
  * the trait Actionable). A Report or a view only finds objects; whatever
  * found one, the same actions apply to it. Each action is declared once, as
  * static data, on its type, and crosses as a typed identifier, never a name:

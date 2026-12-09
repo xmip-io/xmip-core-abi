@@ -2,7 +2,7 @@
 //! amendment 2026-12-09).
 //!
 //! An action belongs to the type of an object; the type implements the
-//! trait that declares its actions (`observe::action`, `Actionable`). Each
+//! trait that declares its actions (`xmip-core-action`, `Actionable`). Each
 //! is declared once, as static data, and crosses as a typed identifier: the
 //! type's number in the high sixteen bits, the action's in the low. Its
 //! kind is closed. The act itself is asked through a surface
@@ -16,7 +16,7 @@ pub const ACTION_TYPES_ENTRYPOINT: &str = "xmip_action_types_v1";
 /// `xmip_action_preview_v1`.
 pub const ACTION_PREVIEW_ENTRYPOINT: &str = "xmip_action_preview_v1";
 
-/// What an action is, closed: `XMIP_ACTION_KIND_*`, `observe::ActionKind`'s
+/// What an action is, closed: `XMIP_ACTION_KIND_*`, `action::ActionKind`'s
 /// numbers.
 pub mod kind {
     /// Taken at the node that owns the object, through its door.
