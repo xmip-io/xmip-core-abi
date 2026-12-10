@@ -62,7 +62,7 @@ extern "C" {
 /* ===================================================================== */
 
 /*
- * Everything across this boundary that names a thing names it as an Xmip URI:
+ * Everything across this boundary that names a thing names it as a Xmip URI:
  *
  *     xmip://[userinfo@][host][:port]/path?query#fragment
  *
@@ -156,6 +156,14 @@ typedef struct {
  * bytes. Above the scopes they were read at, a time reads as the longest,
  * room as the least and the rest added up (observe::Counted::rollup). What
  * each means is xmip_counted_meaning_v1's (section 7).
+ *
+ * LATENCY_US is the median time from a document's drop at its Receive
+ * Location to its arrival where a Send Port sent it, over the Port's latest
+ * sends, published at the Port; STORED_BYTES the bytes the node's own Xmip
+ * Storage keeps in its files and GROWTH_BYTES_PER_HOUR how fast they grew
+ * since the node started, published at <node>/storage (ADR-0072, amendment
+ * 2026-12-09). Each is a level; the latency reads above its scopes as the
+ * longest, the bytes added up. None of them is pressure.
  */
 typedef enum {
     XMIP_COUNTED_STREAMS         = 1,
@@ -173,7 +181,10 @@ typedef enum {
     XMIP_COUNTED_WAITING         = 13,
     XMIP_COUNTED_WAITED_MS       = 14,
     XMIP_COUNTED_SYNC_US         = 15,
-    XMIP_COUNTED_ROOM_BYTES      = 16
+    XMIP_COUNTED_ROOM_BYTES      = 16,
+    XMIP_COUNTED_LATENCY_US      = 17,
+    XMIP_COUNTED_STORED_BYTES    = 18,
+    XMIP_COUNTED_GROWTH_BYTES_PER_HOUR = 19
 } XmipCounted;
 
 /*
@@ -224,7 +235,8 @@ typedef struct {
     /*
      * The first operations on this boundary that act rather than read. Pause
      * everything at and beneath a scope - one Receive Location, one Send
-     * Location, a whole stage on a node. While paused it publishes YELLOW,
+     * Location, every Receive Port on a node at <node>/ReceivePort (ADR-0027,
+     * amendment 2026-12-09). While paused it publishes YELLOW,
      * severity 30, evidence "paused by <who>", and its counts stop; resume
      * puts back what was there. XMIP_E_NOT_FOUND when the scope names
      * nothing. `who` is the operator, for the evidence line. Added 2026-09-05,
@@ -240,7 +252,7 @@ typedef struct {
 } XmipOperate;
 
 /*
- * The one symbol an Xmip runtime exports for surfaces. Fills *out and returns
+ * The one symbol a Xmip runtime exports for surfaces. Fills *out and returns
  * XMIP_OK, or returns a status and leaves *out untouched. A runtime that
  * cannot speak the surface's version returns XMIP_E_UNSUPPORTED here rather
  * than failing on the first call.
@@ -265,7 +277,7 @@ typedef XmipStatus (*XmipWaitChangeFn)(
 /* ===================================================================== */
 
 /*
- * Two more symbols an Xmip runtime exports, for the surfaces that configure a
+ * Two more symbols a Xmip runtime exports, for the surfaces that configure a
  * node rather than only watch one - the desktop editor, ADR-0014. Both are the
  * config editor's, not part of the XmipOperate table an observer holds.
  *
@@ -359,16 +371,20 @@ typedef XmipStatus (*XmipScopePartsFn)(XmipScope scope,
  * Where a scope sits: the node it is on in *out_node, the segment after the
  * node marker beneath the cluster (xmip:///<cluster>/node/<name>, ADR-0053),
  * borrowed from scope; and the stage of the message path it is on in
- * *out_stage, the first stage word beneath its node or, on no node, beneath
- * its cluster, static. Each is empty where there is none: the cluster is
- * never a node, and a cluster's or a node's name is never a stage.
+ * *out_stage, the stage of the first artifact kind beneath its node or, on
+ * no node, beneath its cluster - receive for ReceivePort, process for
+ * WorkProcess (node::artifact::ArtifactKind::stage; ADR-0027, amendment
+ * 2026-12-09) - its word, static. Each is empty where there is none: the
+ * cluster is never a node, and a cluster's or a node's name is never a
+ * stage.
  */
 typedef XmipStatus (*XmipScopeNodeFn)(XmipScope scope, XmipStr *out_node,
                                       XmipStr *out_stage);
 
 /*
- * The stage words, in message-path order: the segments a scope names a stage
- * by. Static.
+ * The stage words, in message-path order: what a stage is called in an
+ * Event's type, a unit's declaration and *out_stage above; no scope's
+ * segment since 2026-12-09 (ADR-0027, amendment 2026-12-09). Static.
  */
 typedef XmipStatus (*XmipStageWordsFn)(XmipStr *out, size_t cap, size_t *out_len);
 
@@ -475,7 +491,8 @@ typedef XmipStatus (*XmipCountedMeaningFn)(XmipCounted counted, XmipStr *out);
  * the stage takes (STREAMS at receive, JOURNEYS in process, MESSAGES at
  * send), whether an operator may pause it (*out 1 or 0: a Receive or Send
  * Location, never a Work Process), what a thing configured at it is called
- * - Receive Location, Subscription, Send Location - and its title, what a
+ * - Receive Location, Subscription, Send Port, node::Stage::configured's
+ * title - and its title, what a
  * person reads - Receive, Work Process, Send (both static; ADR-0027,
  * amendment 2026-11-11). XMIP_E_NOT_FOUND for a word that is no stage.
  */
@@ -775,12 +792,16 @@ typedef XmipStatus (*XmipPublicationRunFn)(const XmipPublication *publication,
  * that routed what it took, the Storage node, each Send Port reached and the
  * receiving Party, for a Receive Location's, a Subscription's or a Send
  * Port's scope and what is beneath one; the Parties and nodes around a
- * node's - unrouted, what a Dead Message Queue entry's to says, line, the
- * one line every surface says it in, "from <from> -> to <to>", and path, each
- * hop's words in order. Every word is the runtime's; a surface writes none.
- * Empty from, to, hops, line and path for a scope on no node. XMIP_OK;
- * XMIP_E_INVALID for no handle; XMIP_E_MALFORMED when scope is not UTF-8.
- * XMIP_OPERATE_VERSION is unchanged (ADR-0027, amendment 2026-11-11).
+ * node's, over the links that carry Messages - unrouted, what a Dead Message
+ * Queue entry's to says, line, the one line every surface says it in,
+ * "from <from> -> to <to>", path, each hop's words in order, and beneath,
+ * whether what is beneath the scope has this from and to: true for a
+ * Receive Location, a Subscription and a Send Port, false for a node, whose
+ * other leaves carry no traffic (ADR-0052, amendment 2026-12-09). Every word
+ * is the runtime's; a surface writes none. Empty from, to, hops, line and
+ * path for a scope on no node or beneath a node and none of the three.
+ * XMIP_OK; XMIP_E_INVALID for no handle; XMIP_E_MALFORMED when scope is not
+ * UTF-8. XMIP_OPERATE_VERSION is unchanged (ADR-0027, amendment 2026-11-11).
  */
 typedef XmipStatus (*XmipPublicationFromToFn)(const XmipPublication *publication,
                                               XmipScope scope, uint8_t *out, size_t cap,
@@ -826,8 +847,8 @@ typedef XmipStatus (*XmipPublicationLayoutFn)(const XmipPublication *publication
  * publication writes it as in *out_word, and the name a person reads it by -
  * under a node, in a legend, in an inspector's row - in *out_name. Both
  * static, and pure like section 7: no handle, any thread, before any node.
- * The kind takes an XmipTopologyKind, the origin an XmipTopologyOrigin, the
- * pattern an XmipCommunicationPattern, the relation an XmipTopologyRelation;
+ * The kind takes a XmipTopologyKind, the origin a XmipTopologyOrigin, the
+ * pattern a XmipCommunicationPattern, the relation a XmipTopologyRelation;
  * XMIP_E_INVALID for a value its enum does not define. A surface asks here
  * rather than keeping a word list of its own (ADR-0052, amendment
  * 2026-09-25).
@@ -844,7 +865,7 @@ typedef XmipStatus (*XmipTopologyWordsFn)(int32_t value, XmipStr *out_word,
  * What a line of a pattern or a relation means (observe::topology's
  * meaning), one sentence in *out_meaning: what a legend says of it on hover
  * (ADR-0052, amendment 2026-12-08). Static and pure, like the words above;
- * the pattern takes an XmipCommunicationPattern, the relation an
+ * the pattern takes a XmipCommunicationPattern, the relation a
  * XmipTopologyRelation; XMIP_E_INVALID for a value its enum does not define.
  */
 typedef XmipStatus (*XmipTopologyMeaningFn)(int32_t value, XmipStr *out_meaning);
@@ -857,7 +878,7 @@ typedef XmipStatus (*XmipTopologyMeaningFn)(int32_t value, XmipStr *out_meaning)
  * beside its publication (ADR-0029), read by the one reader there is
  * (observe::Curve). The same handle rules as above: xmip_curve_read_v1 hands
  * back a handle, or XMIP_E_INVALID with the reader's report; the points
- * borrow from it, each an XmipMeasurement at the curve's node whose window is
+ * borrow from it, each a XmipMeasurement at the curve's node whose window is
  * the instant it was observed, oldest first within a kind; a counted kind no
  * one is called is skipped; xmip_curve_free_v1 releases it.
  */
@@ -1015,7 +1036,7 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
  * VS Code designer is a view of its sections, artifact by artifact
  * (ADR-0064, amendment 2026-10-03). The designer holds no rule: its language
  * server asks here, and each export is a thin forwarder into
- * xmip-core-configure, where the file, its views, an Xmip Application's
+ * xmip-core-configure, where the file, its views, a Xmip Application's
  * routes, its filters, every edit and the one slicing are read. The
  * Operation Desktop's Configure page asks the same (ADR-0031,
  * amendment 2026-10-05: only cluster.xmip is edited, and saving
@@ -1039,7 +1060,7 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
  *                             name, scope and fields (key, value, kind, and
  *                             meaning where its declaration says), what
  *                             may be set on it (offered: key, kind,
- *                             required, choices, meaning), and an Xmip
+ *                             required, choices, meaning), and a Xmip
  *                             Application's routes as a graph — nodes (id,
  *                             kind, name, column, target, large: whether it
  *                             takes large Messages, a Subscription's
@@ -1140,7 +1161,7 @@ typedef XmipStatus (*XmipDesignFn)(XmipStr input, XmipStr argument,
  * is not UTF-8, XMIP_E_MALFORMED.
  *
  * A filter's lists and strings, each empty for any: the Event types, the
- * outcomes, the scope the Event must have happened at or beneath (an Xmip
+ * outcomes, the scope the Event must have happened at or beneath (a Xmip
  * URI, section 2), and the Party's UUID it must be about. capacity bounds the
  * subscription's queue, 0 for the default; publishing never waits for a
  * subscriber, and an Event a full queue refused is counted, handed over as
@@ -1346,14 +1367,15 @@ typedef XmipStatus (*XmipEventUnheardFn)(uint8_t *out, size_t cap, size_t *out_l
  * the scope the caller says this process publishes at.
  * XMIP_OK; XMIP_E_MALFORMED when node is not UTF-8.
  *
- * xmip_event_subscription_act_v1 applies act - pause, resume or remove,
- * exact - to Event subscription id in this process's hub, by who. Paused, it
- * keeps queuing up to its capacity and hands nothing over, a full queue
+ * xmip_event_subscription_act_v1 takes action - one of the Event
+ * subscription type's, by its typed identifier (section 30): Pause, Resume or
+ * Remove - on Event subscription id in this process's hub, by who.
+ * Paused, it keeps queuing up to its capacity and hands nothing over, a full queue
  * counting what it refused as missed; resumed, it hands over what queued;
  * removed, it is unsubscribed and its holder's next drain finds it closed.
  * XMIP_OK with what came of it in said, one sentence; XMIP_E_NOT_FOUND with
  * the refusal, opening REFUSED, when no subscription of that number is held;
- * XMIP_E_INVALID with the refusal for a word that is no act.
+ * XMIP_E_INVALID with the refusal for no action the type declares.
  *
  * A surface reading a publication touches no node and acts on none: an act
  * is asked at a node's door, through section 17's act and Xmip Storage
@@ -1367,7 +1389,7 @@ typedef XmipStatus (*XmipEventUnheardFn)(uint8_t *out, size_t cap, size_t *out_l
  */
 typedef XmipStatus (*XmipEventSubscriptionsFn)(XmipScope node, uint8_t *out, size_t cap,
                                                size_t *out_len);
-typedef XmipStatus (*XmipEventSubscriptionActFn)(uint64_t id, XmipStr act, XmipStr who,
+typedef XmipStatus (*XmipEventSubscriptionActFn)(uint64_t id, uint32_t action, XmipStr who,
                                                  uint8_t *said, size_t said_cap,
                                                  size_t *said_len);
 typedef XmipStatus (*XmipPublicationEventSubscriptionsFn)(const XmipPublication *publication,
@@ -1487,7 +1509,7 @@ typedef XmipStatus (*XmipProcessUndeclareFn)(XmipStr file, uint8_t *out, size_t 
 
 /*
  * A Subscription picks a published Message up and opens a Journey (ADR-0013).
- * It is configuration: drawn in an Xmip Application, bound in a node's TOML,
+ * It is configuration: drawn in a Xmip Application, bound in a node's TOML,
  * and added and removed there and nowhere else. An operator lists every
  * Subscription and pauses or resumes one; there is no remove (ADR-0013,
  * amendment 2026-09-30). The lists are thin forwarders into the runtime's
@@ -1592,13 +1614,13 @@ typedef XmipStatus (*XmipPublicationDeadMessagesFn)(const XmipPublication *publi
 #define XMIP_PUBLICATION_DEAD_MESSAGES_ENTRYPOINT "xmip_publication_dead_messages_v1"
 
 /*
- * 16. The Messages that failed, listed; Retry and Dismiss (runtime-model.md
+ * 16. The Messages that failed, listed; Resume and Dismiss (runtime-model.md
  * section 13; ADR-0013, amendment 2026-08-26).
  *
  * A Message travels to one Send Port on each Journey - a Send Port Group's
  * Journeys are one per Port - and when every Send Location of its Port failed
  * its tries it is written Failed, with why, and waits in its Port's queue for an operator.
- * A node's publication carries, at <node>/send/<Port>, what the Port sent,
+ * A node's publication carries, at <node>/SendPort/<Port>, what the Port sent,
  * what failed, how many failed wait in its queue, and the last Message that
  * failed with why - Done while any waits, Fine once none does; and beside
  * its records, for every Port it sends, how many wait now (zero where none),
@@ -1641,14 +1663,16 @@ typedef XmipStatus (*XmipPublicationDeadMessagesFn)(const XmipPublication *publi
  * xmip_publication_failed_messages_v1 lists what a read publication (section
  * 8) carries, next null. XMIP_E_INVALID for no handle.
  *
- * Retry writes a failed Message Active, its tries begun anew, and moves it
+ * Resume, the Journey's action (section 30; ADR-0052, amendment
+ * 2026-12-09: Retry is Resume, one act), writes a failed Message Active,
+ * its tries begun anew, and moves it
  * to the end of its Send Port's queue, from where it is sent again; where it
  * blocks a Sequential Send Port it keeps its place. Dismiss writes it
  * Dismissed - terminal, its history, Message and Stream kept - and takes it
  * out of the queue, so a Sequential Port's next of its order key goes. Each
  * is one write under a claim, audited with who acted, and each is asked at
- * a node's door, noun message, target the Journey's identifier, through
- * section 17's act and Xmip Storage (ADR-0014, amendment 2026-11-13).
+ * a node's door by the Journey's identifier, through
+ * section 30's act and Xmip Storage (ADR-0014, amendment 2026-11-13).
  *
  * Optional symbols, as section 7's are; XMIP_OPERATE_VERSION is unchanged.
  */
@@ -1715,7 +1739,7 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * again. XMIP_OK; XMIP_E_INVALID with the refusal in report for a name
  * that would leave its folder, naming the folder it holds the name to; a
  * socket's path longer than the system holds (107 bytes on Linux, 103 on
- * macOS), naming the path and the limit; or an XMIP_RUNTIME_DIRECTORY that
+ * macOS), naming the path and the limit; or a XMIP_RUNTIME_DIRECTORY that
  * names no absolute path. Every call below takes either handle.
  *
  * xmip_remote_publication_v1 reads the node's publication - the text its
@@ -1775,13 +1799,15 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * another than the handle follows; XMIP_E_INVALID for no handle, or a
  * follows that is none of the three.
  *
- * xmip_remote_act_v1 asks the node to apply act to the noun called target
- * of the node at node - noun subscription with a Subscription's name and
- * the act pause or resume (section 14), event-subscription with an Event
- * subscription's number and the act pause, resume or remove (section 11),
- * dead-message with a Message's identifier and the act replay (section 15),
- * or message with a Journey's identifier and the act retry or dismiss
- * (section 16) - as the identity the certificate proves, or on the local endpoint the
+ * xmip_remote_act_v1 asks the node to take action - a typed identifier of
+ * section 30 - on each of objects, the JSON array [{"target","expected"}]
+ * of objects of the node at node, each what it is called there (a
+ * Subscription's name, a Message's or a Journey's identifier, a scope
+ * for a node's, a stage's, a Receive Location's, a Work Process's or a
+ * Send Port's Pause or Resume, xmip_surface_control_v1's; ADR-0014,
+ * amendment 2026-12-09) and the state its asker found it in, empty for
+ * none, in one call - as the identity the certificate proves, or on the
+ * local endpoint the
  * user the operating system says this process runs as; no name crosses. The node admits
  * it by the role it grants that identity (section 18) and audits it, taken
  * or refused. Where caller is a handle this process holds a caller by
@@ -1800,19 +1826,23 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * side's, audits who and through, and is told when the last holder lets
  * the caller go (Unvouch). 0 is this side itself, and so is a caller the
  * operating system proved for this process. A caller that is no one, or a
- * node that relays for no one, is refused: XMIP_E_AUTH, the refusal in
- * said. The node asked is the act's door: it writes the act to Xmip
- * Storage, asked of the node at node, which takes it - where that node
- * runs in the door's process, or the door declares the operational role;
- * any other door refuses it, naming the role - and holds the call while
- * that node decides it, at most its [tuning] operate_act (ADR-0014,
- * amendment 2026-11-13). XMIP_OK taken; XMIP_E_AGAIN asked: written to
- * Xmip Storage and not taken yet, its node taking it as soon as it runs,
- * never expiring - not a failure; XMIP_E_AUTH refused by role;
- * XMIP_E_NOT_FOUND refused by the node or the door, opening REFUSED;
- * XMIP_E_INVALID no act the noun takes; XMIP_E_IO, opening FAILED, Xmip
- * Storage did not answer and nothing changed; XMIP_E_UNAVAILABLE the node
- * did not answer. The sentence in said.
+ * node that relays for no one, is refused: every object XMIP_E_AUTH, the
+ * refusal its sentence. The node asked is the act's door: it writes an act
+ * per object to Xmip Storage, asked of the node at node, which takes each
+ * - where that node runs in the door's process, or the door declares the
+ * operational role; any other door refuses it, naming the role - and holds
+ * the call while that node decides them, at most its [tuning] operate_act
+ * for all (ADR-0014, amendment 2026-11-13). The node that owns them checks
+ * each is still what its asker found it as, and refuses it where it is not,
+ * nothing done. XMIP_OK with what came of each in out as JSON,
+ * {"results":[{"target","status","said"}]} in the objects' order, status
+ * per object: XMIP_OK taken; XMIP_E_AGAIN asked: written to Xmip Storage
+ * and not taken yet, its node taking it as soon as it runs, never expiring
+ * - not a failure; XMIP_E_AUTH refused by role; XMIP_E_NOT_FOUND refused by
+ * the node or the door, opening REFUSED; XMIP_E_INVALID no action Xmip
+ * declares; XMIP_E_IO, opening FAILED, Xmip Storage did not answer and
+ * nothing changed. XMIP_E_UNAVAILABLE, the reason in out, the node did not
+ * answer; XMIP_E_MALFORMED for objects that do not read.
  *
  * xmip_remote_end_v1 ends the follow and wakes every wait, from any
  * thread, while a call may still be in flight on another; a binding asks
@@ -1879,8 +1909,8 @@ typedef XmipStatus (*XmipRemoteWaitFn)(const XmipRemote *remote, uint32_t follow
                                        uint32_t *out_follows, uint8_t *reason, size_t cap,
                                        size_t *reason_len);
 typedef XmipStatus (*XmipRemoteActFn)(const XmipRemote *remote, uint64_t caller, XmipScope node,
-                                      XmipStr noun, XmipStr target, XmipStr act, uint8_t *said,
-                                      size_t cap, size_t *said_len);
+                                      uint32_t action, XmipStr objects, uint8_t *out,
+                                      size_t cap, size_t *out_len);
 typedef void (*XmipRemoteEndFn)(const XmipRemote *remote);
 typedef void (*XmipRemoteFreeFn)(XmipRemote *remote);
 typedef XmipStatus (*XmipOperateServeFn)(XmipStr listen, XmipStr certificate, XmipStr key,
@@ -2433,134 +2463,129 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *         reader presents a quick entry - xmip_audit_read_v1,
  *         xmip_dead_messages_v1, xmip_subscriptions_v1 or
  *         xmip_publication_read_v1 - and a surface opens the entry at its
- *         own command for that reader. A Quest's entry names its parameter
- *         and its choices, what a row of its second level is called, and
- *         its levels; took_ms and probed_at (RFC 3339) are its last probe's,
- *         read from the record open writes. expect is what to expect, in
- *         words: "last probe took 4 ms", "not probed yet", "last probe could
- *         not be read" or "not yet available"; absent for a quick entry
- *         available.
+ *         own command for that reader. An entry open opens - a quick one
+ *         this section reads itself, or a Quest's (amendment 2026-12-09) -
+ *         names its parameter and its choices where it takes one, what a row
+ *         of its second level is called, and its levels; a Quest's took_ms
+ *         and probed_at (RFC 3339) are its last probe's, read from the
+ *         record open writes. expect is what to expect, in words: "last
+ *         probe took 4 ms", "not probed yet", "last probe could not be read"
+ *         or "not yet available"; absent for a quick entry available.
  *   open  report, parameter and row (each optional), configuration (a
  *         path: a node's configuration, or a cluster's cluster.xmip, told
  *         apart by what it holds), node (the node a cluster.xmip is sliced
  *         for), publication (optional: the TOML text of a publication the
  *         surface holds, section 8's, a node's own or its cluster's
  *         gathered one; read by the Firewall Report alone, every other
- *         Report ignoring it), program, directory: the Report's Quest
- *         probes that configuration and changes nothing. A report that
- *         cannot be opened - none, not yet available, quick, or a parameter
- *         it does not take - is refused before the configuration is read.
- *         The probe is audited under program in directory, by section 9's
- *         rule, as action quest.probe, finished, information, with the
- *         properties report, parameter, node and took_ms. Answered:
+ *         Report ignoring it), program, directory: the Report is opened on that
+ *         configuration - read, where it is a quick one this section reads
+ *         itself, or probed by its Quest - and changes nothing. A report that
+ *         cannot be opened - none, not yet available, quick and presented by
+ *         another reader, or a parameter it does not take - is refused
+ *         before the configuration is read. The opening is audited under
+ *         program in directory, by section 9's rule, finished, information,
+ *         with the properties report, parameter, node and took_ms: as action
+ *         quest.probe where a Quest probed, report.read where it was read.
+ *         Answered:
  *
- *   {"report","parameter"?,"node","row","took_ms",...}
+ *   {"report","parameter"?,"node","row","done","took_ms",...}
  *
- *         row is what one row of the Report's second level is called, and
- *         after it comes what the Quest found at the level row asks, each
- *         member there only where the Quest answers it: a surface shows a
- *         title, a tally, rows and a requirement where they are, and never
- *         makes one up. Every Quest's rows come with their columns,
+ *         row is what one row of the Report's second level is called, done
+ *         is "read" or "probed", and after them comes what was found at the
+ *         level row asks, in one shape for every Report, each member there
+ *         only where the Report answers it: a surface shows a title, a
+ *         tally, rows and one row in full where they are, and never makes
+ *         one up:
  *
- *   "columns":[{"key","heading","means"}],
- *
- *         in the order a surface shows them: key is the row member shown,
- *         heading the words over it, means what it means, its tooltip. A
- *         surface shows each row by its columns and keeps no column of its
- *         own; a row's says, where it has one, is that row's tooltip
- *         (ADR-0072, amendment 2026-12-08). The Regulation Report's, its
- *         parameter the regulation and its row a requirement, its columns
- *         state, name and citation:
- *
- *   "title","tally":[{"state","count"}],"columns":[...],
- *   "rows":[{"name","citation","state"}],
- *   "requirement"?:{"name","citation","state","says",
+ *   "title","detail","tally":[{"state","count"}],
+ *   "rows":[{"name","detail","state"}],
+ *   "full"?:{"name","detail","state","says",
  *     "behind":[{"kind":"location","side","name"} | {"kind":"stream","stream"}
- *               | {"kind":"setting","key","value"} | {"kind":"record","record"}],
- *     "actions":[{"kind":"configure","setting","says"} | {"kind":"outside","says"}
- *                | {"kind":"not-yet-available","says"}]}
+ *               | {"kind":"setting","key","value"} | {"kind":"record","record"}
+ *               | {"kind":"figure","scope","counted","value"}],
+ *     "actions":[{"kind":"configure","setting","says"} | {"kind":"outside","says"}]}
  *
- *         Its choices are Xmip's own regulations - GDPR, PDL, CLOUD Act,
- *         e-Evidence, Data Act and AI Act, a name holding a space given as
- *         it is - and any a module adds. tally is each state, in the order
- *         evidence, gap, not applicable, with how many requirements are in
- *         it; state is evidence, gap or not applicable; requirement is there
- *         where row names one. A record behind it is a record of Xmip's own
- *         that says what Xmip does whatever the configuration says, by its
- *         name: ADR-0045.
- *         The Firewall Report's, which takes no parameter, its row a
- *         crossing, read at two levels - the cluster's nodes, with a tally
- *         of each state, and a row per crossing, each already in full - its
- *         columns node, direction, protocol, place (its heading Port or
- *         path), peer (Other side), firewall, attempts, refused, last (Last
- *         attempt) and state:
- *
- *   "title","tally":[{"state","count"}],"columns":[...],
- *   "rows":[{"node","direction","protocol","place","peer","firewall",
- *            "attempts","refused","last","state","says"}]
- *
- *         Each row is one crossing a node makes, as the cluster's file
- *         places its work and the firewall it names in [environment]
- *         firewall, a file beside it, opens or shuts it: every TCP port a
- *         node listens on or reaches and every path a file-based Location
- *         touches. A cluster's file gives the crossings of every node it
- *         declares; node only slices its configuration. node is the node's
- *         name, not its scope; direction inbound (peer reaches node) or
- *         outbound (node reaches peer); place a port number or a path; peer
- *         a node or a far end, or "any far end" where no firewall is
- *         declared; protocol "not declared" where no opening says one;
- *         firewall open, closed or not declared. attempts and refused are
- *         how many times the publication says the crossing was attempted
- *         and refused, last when it was last attempted (RFC 3339, UTC),
- *         each null where its attempts are not counted. state is, in the
- *         tally's order, which is the rows' too: refused (attempted and
- *         refused at least once), undeclared (attempted, and no opening
- *         names it), unused (open, never attempted), used (open, attempted,
- *         never refused), closed (shut, never attempted), not declared (no
- *         firewall declares it, never attempted) or not counted (a crossing
- *         inside the cluster, or no publication given); says, the row in
- *         words. Without a publication nothing is counted. A node's own
- *         configuration names no firewall and makes no crossing to a far
- *         end. A row named is refused: "the Firewall Report shows each
- *         crossing in full in its rows and opens none further, '<row>'
- *         included"; so is a parameter, which it takes none of, and a
- *         firewall named and not there or not readable.
- *         The Proxy Report's (ADR-0078), which takes no parameter, its row
- *         a crossing, read at the Firewall Report's two levels over the
- *         same crossings, its columns node, direction, protocol, place,
- *         peer, proxy, said_by (Said by), verdict and probed:
- *
- *   "title","tally":[{"state","count"}],"columns":[...],
- *   "rows":[{"node","direction","protocol","place","peer","proxy",
- *            "said_by","verdict","probed","says"}]
- *
- *         Each row is one crossing judged within the proxy settings: the
+ *         detail is what a row's detail is called, a column a surface heads
+ *         by that word; tally is each of the Report's states in its order,
+ *         a state with none in it included, with how many rows are in it;
+ *         full is there where row names one. An action is a setting of
+ *         Xmip's to configure, or what closes the gap outside Xmip. The
+ *         Regulation Report's parameter is the regulation, its row a
+ *         requirement and its detail the citation. Its choices are the
+ *         regulations, each a module of its own, in this order - GDPR, PDL,
+ *         CLOUD Act, e-Evidence, Data Act and AI Act; FISA 702, FISA,
+ *         Executive Order 12333, National Security Letters, Investigatory
+ *         Powers Act, National Intelligence Law, Yarovaya Law, Assistance
+ *         and Access Act and IT Act; NIS2, DORA, eIDAS, EHDS and EUCI;
+ *         Säkerhetsskyddslagen, KSF and Bokföringslagen, a name holding a
+ *         space given as it is - and any a module adds; its states are
+ *         evidence, gap and not applicable, in that order. A record behind
+ *         it is a record of Xmip's own that says what Xmip does whatever
+ *         the configuration says, by its name: ADR-0045.
+ *         The quick Reports this section reads itself read the
+ *         configuration - Expiring certificates and secrets, Parties - or
+ *         what the node publishes now - Throughput and latency, Capacity -
+ *         asked once of the node running on this computer, at the local
+ *         endpoint its configuration names ([operate] local, else
+ *         xmip-<node>); their states are the moods the node says, done
+ *         first, and a figure behind a row is one it published, by its
+ *         scope, the word of what it counts (section 4) and its value.
+ *         The Firewall Report (amendment 2026-12-08) takes no parameter;
+ *         its row is a crossing and its detail firewall, what the firewall
+ *         declares of it: open, closed or not declared. Each row is one
+ *         crossing a node makes, as the cluster's file places its work and
+ *         the firewall it names in [environment] firewall, a file beside it,
+ *         opens or shuts it: every TCP port a node listens on or reaches and
+ *         every path a file-based Location touches. A cluster's file gives
+ *         the crossings of every node it declares; node only slices its
+ *         configuration. A row's name is the node, its direction - inbound
+ *         (the other side reaches the node) or outbound (the node reaches
+ *         it) - the protocol ("not declared" where no opening says one), the
+ *         port or path and the other side: a node, a far end, or "any far
+ *         end" where no firewall names one. Its states, in the tally's
+ *         order, which is the rows' too: refused (attempted and refused at
+ *         least once), undeclared (attempted, and no opening names it),
+ *         unused (open, never attempted), used (open, attempted, never
+ *         refused), closed (shut, never attempted), not declared (no
+ *         firewall declares it, never attempted) and not counted (a
+ *         crossing inside the cluster, or no publication given). A row in
+ *         full has behind it the figures the publication counted at the
+ *         node, attempts and refused, and says when it was last attempted
+ *         (RFC 3339, UTC). Without a publication nothing is counted. A
+ *         node's own configuration names no firewall and makes no crossing
+ *         to a far end. A parameter is refused, which it takes none of, and
+ *         so is a firewall named and not there or not readable.
+ *         The Proxy Report (ADR-0079) takes no parameter; its row is a
+ *         crossing, named as the Firewall Report's, over the same crossings,
+ *         and its detail probed, what a probe through its proxy met: tunnel
+ *         opened, certificate another's (an inspecting proxy's), tunnel
+ *         refused, proxy unreachable, tunnel opened, or not probed. Each row
+ *         is one crossing judged within the proxy settings: the
  *         infrastructure's, which the file named in [environment] proxy,
- *         beside it, stands in for, and each node's own [proxy]. proxy is
- *         the proxy it crosses, or the trusted proxy the row is, null where
- *         none; said_by who said the settings it is judged by, "the node's
- *         configuration" or "the infrastructure's settings", null where
- *         none did. verdict is, in the rows' order: blocked, not through
- *         its proxy, accepted from an untrusted proxy, trusted, unused,
+ *         beside it, stands in for, and each node's own [proxy]. Its states
+ *         are its verdicts, in the rows' order: blocked, not through its
+ *         proxy, accepted from an untrusted proxy, trusted, unused,
  *         bypassing, reached through, accepted through, reached directly,
- *         accepted directly, inside the cluster or not declared. probed is
- *         what the probe through its proxy met: tunnel opened, certificate
- *         another's (an inspecting proxy's, flagged), tunnel refused, proxy
- *         unreachable, tunnel opened or not probed. tally is each verdict
- *         with its count, then each probed with its. A row named is refused
- *         in the Firewall Report's words, the Proxy Report named; so is a
- *         parameter, and a proxy file named and not there or not readable.
+ *         accepted directly, inside the cluster and not declared. A row in
+ *         full says the proxy it crosses, or the trusted proxy it is, and
+ *         who said the settings it is judged by: the node's configuration
+ *         or the infrastructure's settings. A parameter is refused, and so
+ *         is a proxy file named and not there or not readable.
  * XMIP_OK with the answer. XMIP_E_INVALID with the refusal, one sentence
  * opening REFUSED: an act that is none, arguments that do not read, a report
- * not in the list or not yet available, a quick report (its reader presents
- * it), a parameter or a row that is none of its choices, a configuration
- * that does not read or names a storage no data domain is kept on, a
+ * not in the list or not yet available, a quick report another reader
+ * presents, a node not running here for a Report read from what it
+ * publishes, a parameter or a row that is none of its choices, a
+ * configuration that does not read or names a storage no data domain is
+ * kept on, a
  * cluster.xmip without its node. XMIP_E_IO with the reason, opening FAILED,
  * where the configuration cannot be read or the probe's record is kept
  * nowhere. XMIP_E_MALFORMED when a string is not UTF-8. Strings are borrowed
- * for the call alone; no handle is made and nothing is freed. No snapshot is
- * read, from any thread, before, during and without a node; not pure: open
- * reads the configuration it is given and writes one audit record. An open
+ * for the call alone; no handle is made and nothing is freed. No snapshot
+ * file is read, from any thread, before, during and without a node; not
+ * pure: open reads the configuration it is given, asks a running node for
+ * what it publishes where the Report reads that, and writes one audit
+ * record. An open
  * whose answer does not fit cap is answered for its length alone and is not
  * audited, so a caller asking first for the length, or again with more room,
  * leaves the one record of the call that received the answer. A node's build
@@ -2707,13 +2732,20 @@ typedef XmipStatus (*XmipModuleProbeFn)(XmipStr library, uint8_t *out, size_t ca
  *   xmip_scope_index_children_v1  the scopes directly beneath one, worst
  *       first, in the fill shape; none beneath a scope the tree lacks.
  *   xmip_scope_index_list_v1    XMIP_SCOPE_LIST_STAGE_SCOPES, the scopes
- *       where the stage the argument names begins; _NODES, the names
- *       directly beneath the root; _MATCHING, the scopes the argument
- *       matches by the one wildcard (section 7): each in ordinal order, in
- *       the fill shape. XMIP_E_INVALID for another list.
- *   xmip_scope_index_label_v1   what a person reads a scope as: a stage
- *       where it begins by its title, else its segment; borrowed from the
- *       index, static, or from scope itself where the tree lacks it.
+ *       where the stage the argument names begins: each kind on it beneath
+ *       a node, <node>/ReceivePort for receive, by node in ordinal order
+ *       and on a node in the order the stage holds its kinds, a Receive
+ *       Port before a Receive Location; _NODES, the names directly beneath
+ *       the root; _MATCHING, the scopes the argument matches by the one
+ *       wildcard (section 7); _CONFIGURED, every scope of the kind
+ *       configured at the stage the argument names, each Receive Location
+ *       for receive (node::Stage::configured; ADR-0027, amendment
+ *       2026-12-09): these three in ordinal order; each in the fill shape.
+ *       XMIP_E_INVALID for another list.
+ *   xmip_scope_index_label_v1   what a person reads a scope as: a kind by
+ *       its title, Receive Port, a name decoded, as configured, else its
+ *       segment; borrowed from the index, static, or from scope itself
+ *       where the tree lacks it.
  *   xmip_scope_index_worst_at_stage_v1  the place of the worst record on a
  *       stage, -1 for none.
  *   xmip_scope_index_measure_v1  one figure at a scope as a measurement, its
@@ -2794,6 +2826,7 @@ typedef struct XmipFigures {
 #define XMIP_SCOPE_LIST_STAGE_SCOPES 1u
 #define XMIP_SCOPE_LIST_NODES 2u
 #define XMIP_SCOPE_LIST_MATCHING 3u
+#define XMIP_SCOPE_LIST_CONFIGURED 4u
 
 #define XMIP_SCOPE_RELATIVE_PARENT 1u
 #define XMIP_SCOPE_RELATIVE_NODE_SCOPE 2u
@@ -2880,25 +2913,34 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  * answer, XMIP_E_INVALID with the refusal, one sentence. An act is taken
  * once: ask with room for its answer, not again.
  *   xmip_surface_source_v1       where its answers come from, in words.
- *   xmip_surface_standing_v1     {"connected","reason","gathers"}: whether its
- *                                node answered when last asked (a snapshot:
- *                                whether its file is there), why not, and
- *                                whether it follows its clusters gathered
- *                                view; nothing asked of a node.
+ *   xmip_surface_standing_v1     {"connected","reason","gathers","declines"}:
+ *                                whether its node answered when last asked
+ *                                (a snapshot: whether its file is there),
+ *                                why not, whether it follows its clusters
+ *                                gathered view, and why it declines every
+ *                                act - a snapshot's words - empty where an
+ *                                act is asked at a node's door, so a
+ *                                surface offers no act it would only
+ *                                decline; nothing asked of a node.
  *   xmip_surface_published_v1    the publication it answers from now as
  *                                TOML, as its publisher writes it (section
  *                                8), empty where nothing was published;
  *                                input and argument unused, nothing asked
  *                                of a node. What a surface opens the
  *                                Firewall Report with (section 25).
- *   xmip_surface_act_v1          input {"node","noun","target","act"}, the
- *                                runtime's words: {"outcome","said"},
- *                                outcome XMIP_ACTED_* (28.3).
- *   xmip_surface_act_message_v1  input {"scope","journey","act"}: an act on a
- *                                failed Message, asked of the node the scope
- *                                is on: {"node","outcome","said"}.
+ *   xmip_surface_act_v1          input {"action","objects":[{"node","target",
+ *                                "expected"}]}, an action on objects of its
+ *                                type (section 30), each node asked once:
+ *                                {"results":[{"node","target","outcome",
+ *                                "said"}]}, outcome XMIP_ACTED_* (28.3).
  *   xmip_surface_control_v1      input {"scope","action","who"}, action pause
- *                                or resume: {"applied","result"}.
+ *                                or resume, asked of the node the scope is
+ *                                on as the Pause or Resume of what takes
+ *                                work there - a node, a stage, a Receive
+ *                                Location, a Work Process or a Send Port,
+ *                                each its own type's (section 30):
+ *                                {"applied","outcome","result"}, outcome
+ *                                XMIP_ACTED_* (28.3).
  *   xmip_surface_failed_v1       input {"scope","from","most"}: section 16's
  *                                {"failed_messages":[...]} with "listed"
  *                                and "failure".
@@ -2995,7 +3037,6 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 #define XMIP_SURFACE_READ_ENTRYPOINT           "xmip_surface_read_v1"
 #define XMIP_SURFACE_WAIT_ENTRYPOINT           "xmip_surface_wait_v1"
 #define XMIP_SURFACE_ACT_ENTRYPOINT            "xmip_surface_act_v1"
-#define XMIP_SURFACE_ACT_MESSAGE_ENTRYPOINT    "xmip_surface_act_message_v1"
 #define XMIP_SURFACE_CONTROL_ENTRYPOINT        "xmip_surface_control_v1"
 #define XMIP_SURFACE_FAILED_ENTRYPOINT         "xmip_surface_failed_v1"
 #define XMIP_SURFACE_SECRETS_ENTRYPOINT        "xmip_surface_secrets_v1"
@@ -3026,9 +3067,6 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          directory has none to read, and what the process
  *                          stage says where it holds Subscriptions alone.
  *                          XMIP_E_INVALID for another.
- *   xmip_act_word_v1       the word an act, XMIP_ACT_* in observe::Act's
- *                          order, crosses to a node as (section 17's
- *                          xmip_remote_act_v1). XMIP_E_INVALID for another.
  *   xmip_act_outcome_v1    what came of an act whose export answered a
  *                          status: XMIP_OK taken, XMIP_E_AGAIN asked, any
  *                          other refused (XMIP_ACTED_*), and its word.
@@ -3093,8 +3131,14 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          declines are counted, never read, so each may
  *                          be an empty pair - and the query, {"pattern",
  *                          "location", "name" | "id" | "message", "sort",
- *                          "order"}, for Instances {"location",
- *                          "work_process", "instance", "sort", "order"};
+ *                          "order"}, for Instances {"location", "kind",
+ *                          "work_process", "instance", "sort", "order"} -
+ *                          location any step of an Instance's URI
+ *                          (section 29's uri_steps), choosing every
+ *                          Instance at or beneath it, without its node the
+ *                          same on every node, each list given with its
+ *                          "port"; kind work-process, receive-location or
+ *                          send-location, another refused;
  *                          out {"places":[...]}, each a place in the list
  *                          given, chosen and in order - for Event
  *                          subscriptions "unheard", the members not heard
@@ -3121,13 +3165,6 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 #define XMIP_PHRASE_NOTHING_RECORDED   0
 #define XMIP_PHRASE_NO_AUDIT_DIRECTORY 1
 #define XMIP_PHRASE_NO_WORK_PROCESS    2
-
-#define XMIP_ACT_PAUSE   0
-#define XMIP_ACT_RESUME  1
-#define XMIP_ACT_REMOVE  2
-#define XMIP_ACT_REPLAY  3
-#define XMIP_ACT_RETRY   4
-#define XMIP_ACT_DISMISS 5
 
 #define XMIP_ACTED_TAKEN     0
 #define XMIP_ACTED_ASKED     1
@@ -3193,7 +3230,6 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
                                         size_t *out_len);
 
 #define XMIP_PHRASE_ENTRYPOINT          "xmip_phrase_v1"
-#define XMIP_ACT_WORD_ENTRYPOINT        "xmip_act_word_v1"
 #define XMIP_ACT_OUTCOME_ENTRYPOINT     "xmip_act_outcome_v1"
 #define XMIP_STATUS_MEANING_ENTRYPOINT  "xmip_status_meaning_v1"
 #define XMIP_BOUNDARIES_ENTRYPOINT      "xmip_boundaries_v1"
@@ -3214,7 +3250,8 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
 #define XMIP_LIST_WORDS_ENTRYPOINT      "xmip_list_words_v1"
 
 /* ===================================================================== */
-/* 29. A Work Process's Instances, listed                                */
+/* 29. Instances, listed: a Work Process's, a Receive Location's, a     */
+/*     Send Location's                                                   */
 /* ===================================================================== */
 
 /*
@@ -3225,37 +3262,64 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * Orchestration in BizTalk. So it is aware via subscriptions, even when
  * running or not." So every surface lists the Instances of each Work
  * Process (ADR-0066, amendment 2026-11-25): which exist, each running,
- * waiting, failed, dismissed or completed, its own values, and its history
- * of Messages; and, beside them, the Messages that failed in its queue.
+ * waiting, failed, dismissed or completed, its own values, its path and its
+ * history of Messages; and, beside them, the Messages that failed in its
+ * queue. A Receive Location's Instances are listed beside them, each a
+ * Message it received, and a Send Location's, each a Journey it sent a
+ * Message on for its Send Port - the Location that sent it after any
+ * failover, since failover picks the Location and the operator asks where
+ * it went (ADR-0066, amendment 2026-12-09).
  *
- * A node's publication carries, for every Work Process it runs, the newest
- * twenty Instances it knows - read from the Ledger as it starts, then as its
- * own turns write them - and the oldest hundred of the Messages that failed
- * in its queue; a cluster's publication carries each node's.
+ * A node's publication carries, for every Work Process, Receive Location and
+ * Send Location it runs, the newest twenty Instances it knows - read from
+ * the Ledger as it starts, then as its own turns write them, a Receive
+ * Location's and a Send Location's read again each scan - and the oldest
+ * hundred of the Messages that failed in a Work Process's queue; a
+ * cluster's publication carries each node's.
  *
  * A list is JSON, written into out as UTF-8, its true byte length in out_len
  * whether or not it fit:
  *
- *   {"work_process_instances":[{"node","work_process","failed_count",
+ *   {"work_process_instances":[{"node","kind","kind_name","work_process",
+ *     "port","uri","uri_steps":[{"kind","shown","uri","title"}],
+ *     "failed_count",
  *     "failed":[{"journey","sequence","reason"}],
- *     "instances":[{"instance","heading","heading_title","state",
+ *     "instances":[{"instance","uri","uri_steps","state",
  *                   "waits_for","until_unix_nanos","correlations",
  *                   "code","reason","failed_by","values",
  *                   "history":[{"at_unix_nanos","what","message","journey"}],
- *                   "earlier","turns","updated_unix_nanos",
+ *                   "earlier",
+ *                   "path":[{"step","node","definition","port",
+ *                            "message","journey","at_unix_nanos",
+ *                            "said","uri"}],
+ *                   "path_shown","path_title","updated_unix_nanos",
  *                   "started_unix_nanos","stopped_unix_nanos",
  *                   "duration_nanos","duration"}]}]}
  *
- * node is the scope of the node that runs the Work Process and work_process
- * its configured name; failed_count how many Messages that failed wait in
+ * node is the scope of the node that runs the Definition; kind
+ * work-process, receive-location or send-location, and kind_name that as a
+ * person reads it - Work Process, Receive Location, Send Location - and
+ * work_process the Definition's configured name; port the Port a Location
+ * belongs to - a Receive Location's Receive Port, a Send Location's Send
+ * Port - empty for a Work Process; uri the Definition's complete Xmip URI on
+ * its node, in ADR-0027's layout of 2026-10-06 - xmip:///<cluster>/node/
+ * <node>, then ReceivePort/<name>/ReceiveLocation/<name>,
+ * WorkProcess/<name> or SendPort/<name>/SendLocation/<name>, each name
+ * percent-encoded as a segment holds it - and uri_steps each step a person
+ * drills it by, top first: kind cluster, node or the artifact's segment
+ * word, shown its segments with the name as configured, uri the URI up to
+ * it, and title what it is and what lies beneath it, its tooltip
+ * (operate::surface::instance_uri; ADR-0066, amendment 2026-12-09);
+ * failed_count how many Messages that failed wait in
  * its queue now, and failed the oldest of them, each its Journey's
  * identifier - the one an act names - its place in the queue and why.
  * instances are newest written first: instance its identifier, the Journey
- * of the Message that started it; heading what every surface heads it
- * with - its kind, Work Process, its Work Process's name, then its
- * identifier after a middle dot - and heading_title the tooltip beside it,
- * saying what each part is, which a text surface shows beside the heading
- * (ADR-0066, amendment 2026-12-08); state running, waiting, failed,
+ * of the Message that started it - a Receive Location's the Message it
+ * received, a Send Location's the Journey it sent on; uri and uri_steps its
+ * complete Xmip URI, its Definition's with Instance/<identifier> beneath,
+ * by which every surface names it, and its steps, each a place to drill to
+ * (the owner, 2026-12-09: "A guid does not tell a person what it is. A
+ * complete Xmip Uri does, drillable"); state running, waiting, failed,
  * dismissed - an operator dismissed the Message that failed it - or
  * completed; waits_for message, time, "message or time", or empty, and
  * until_unix_nanos its earliest deadline or null; correlations and values
@@ -3263,10 +3327,20 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * the key, each value it keeps of its own; code and reason the error no
  * scope caught and why, and failed_by the Journey whose turn failed it,
  * empty where it has not failed; history the Messages it handled, oldest
- * first - what (started, arrived, due, made, published, failed, retried or
+ * first - what (started, arrived, due, made, published, failed, resumed or
  * dismissed), the Message and the Journey of the turn - the newest
- * sixty-four, earlier how many came before them; turns how many it has
- * taken; updated_unix_nanos when Xmip Storage last wrote it;
+ * sixty-four, earlier how many came before them; path each step a Message
+ * of it took, oldest first - step received, work-processed or sent, the
+ * node that took it, the Definition - a send's Send Location, the one its
+ * Send Port's failover took - port its Location's Port, a receive's Receive
+ * Port and a send's Send Port, the Message, the Journey (empty for a
+ * Message received), when, said, the step in words, "received at OrdersIn
+ * on RX1", "sent by Billing through BillingHttps on TX3", and uri, the
+ * Definition's URI on the node that took it - and path_shown each step's
+ * node by its name, "RX1 › WP1 › TX3", and path_title each step's words
+ * joined the same way, the
+ * tooltip beside it (operate::surface::instance_path; ADR-0066, amendment
+ * 2026-12-09); updated_unix_nanos when Xmip Storage last wrote it;
  * started_unix_nanos when the Message that started it was handled,
  * stopped_unix_nanos when it handled its last Message once completed,
  * failed or dismissed, null while it runs or waits, and duration_nanos and
@@ -3274,24 +3348,26 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  * every surface says it, "1m" (ADR-0066, amendment 2026-12-08).
  *
  * xmip_instances_v1 lists, for every node running in this process at or
- * beneath node (empty: every one), the Instances of its Work Process
- * work_process (empty: every one it runs), read from the Ledger - the
- * Process Instance table searched by the Work Process, newest written first
- * - at most most of each (0: a hundred), and the oldest most of the
- * Messages that failed in its queue. XMIP_OK; XMIP_E_MALFORMED when node or
+ * beneath node (empty: every one), the Instances of its Definition
+ * work_process - a Work Process, a Receive Location or a Send Location
+ * (empty: every one it runs) - read from the Ledger - the Process Instance
+ * table searched by the Work Process, the Journey Hop table by the Receive
+ * Location or the Send Location, newest written first - at most most of each
+ * (0: a hundred), and the oldest most of the Messages that failed in a
+ * Work Process's queue. XMIP_OK; XMIP_E_MALFORMED when node or
  * work_process is not UTF-8; XMIP_E_IO with the reason, opening FAILED,
  * when Xmip Storage did not answer.
  *
  * xmip_publication_instances_v1 lists what a read publication (section 8)
  * carries. XMIP_E_INVALID for no handle.
  *
- * A Message that failed at a Work Process takes section 16's acts, Retry
- * and Dismiss, noun message, target its Journey's identifier, asked at a
- * node's door through section 17's act and Xmip Storage, and applied by
- * the node that runs the Work Process. Where its turn failed an Instance,
- * Retry takes that turn again from where the Instance stood before it,
- * every other Message of its key waiting until then, and Dismiss ends the
- * Instance, its keys let go.
+ * A Message that failed at a Work Process has a Journey that failed, which
+ * takes the Journey's actions (section 30), Resume and Dismiss, by its
+ * Journey's identifier, asked at a node's door and applied by the node
+ * that runs the Work Process. Where its turn failed an Instance, Resume
+ * takes that turn again from where the Instance stood before it, every
+ * other Message of its key waiting until then, and Dismiss ends the
+ * Instance, its keys let go. An Instance has no action of its own.
  *
  * Optional symbols, as section 7's are; XMIP_OPERATE_VERSION is unchanged.
  */
@@ -3302,6 +3378,95 @@ typedef XmipStatus (*XmipPublicationInstancesFn)(const XmipPublication *publicat
 
 #define XMIP_INSTANCES_ENTRYPOINT             "xmip_instances_v1"
 #define XMIP_PUBLICATION_INSTANCES_ENTRYPOINT "xmip_publication_instances_v1"
+
+/* ===================================================================== */
+/* 30. Actions: what the type of an object does                          */
+/* ===================================================================== */
+
+/*
+ * An action belongs to the type of an object; the type implements the trait
+ * that declares its actions (ADR-0052, amendment 2026-12-09; xmip-core-action,
+ * the trait Actionable). A Report or a view only finds objects; whatever
+ * found one, the same actions apply to it. Each action is declared once, as
+ * static data, on its type, and crosses as a typed identifier, never a name:
+ * a uint32_t, the type's number in the high sixteen bits and the action's
+ * number on it in the low sixteen. Types 1 to 0x7FFF are Xmip's, 0x8000 and
+ * up a module's.
+ *
+ * Its kind is closed, a number:
+ *   XMIP_ACTION_KIND_ACT                taken at the node that owns the
+ *                                       object, through its door;
+ *   XMIP_ACTION_KIND_CONFIGURE          a change to cluster.xmip, signed and
+ *                                       rolled out the usual way: never a
+ *                                       patch of a running node;
+ *   XMIP_ACTION_KIND_OUTSIDE            what changes what a machine trusts,
+ *                                       its firewall rules included, done by
+ *                                       the machine's owner (ADR-0034);
+ *   XMIP_ACTION_KIND_NOT_YET_AVAILABLE  declared, so a surface shows it, and
+ *                                       taken nowhere yet.
+ *
+ * xmip_action_types_v1 writes every type Xmip declares and its actions, the
+ * descriptor every surface draws its action bar from, as JSON into out as
+ * UTF-8, its true byte length in out_len whether or not it fit:
+ *
+ *   {"types":[{"number","word","name","called","audited","key",
+ *              "actions":[{"id","kind","kind_number","name","word","says",
+ *                          "who","when":[...],"otherwise":[[state,why]]}]}]}
+ *
+ * number is the type's, word how a line names it (message, journey,
+ * subscription, event-subscription, send-port, receive-location, node,
+ * stage, work-process, setting, identity, firewall-crossing), name and
+ * called how a person reads it (a Message; Messages are listed by their
+ * identifier, key); audited what an
+ * act on one is audited under before the action's word (journey.resume,
+ * event.pause); id the action's
+ * typed identifier, kind its word and kind_number its number; name and word
+ * how a person and a line call it; says what it does; who may take it;
+ * when the states it applies in, every state where empty; otherwise each
+ * state it is greyed in, and why. Pure, as section 7: static, any thread,
+ * before, during and without a node. XMIP_OK.
+ *
+ * xmip_action_preview_v1 is what a surface shows before an operator
+ * confirms: input {"action","objects":[{"node","target","state"}]}, each
+ * object where it is, what it is called there and the state it was found
+ * in. Written into out as JSON:
+ *
+ *   {"action","type","kind","name","asks","acts",
+ *    "objects":[{"node","target","applies","said"}]}
+ *
+ * asks the one sentence a confirmation asks; acts how many of the objects
+ * it applies to; per object, applies true or false and said why not, the
+ * reason a surface greys it with ("not while it is paused"). An action that
+ * is no act is greyed on every object, said in its own words: a Configure
+ * says what to change in cluster.xmip, an Outside who does it. Pure.
+ * XMIP_OK; XMIP_E_INVALID with the refusal for no action Xmip declares or
+ * an input that does not read.
+ *
+ * The act is asked through a surface (section 28.2), xmip_surface_act_v1,
+ * input {"action","objects":[{"node","target","expected"}]} - expected the
+ * state the object was found in, empty for none - answering
+ *
+ *   {"results":[{"node","target","outcome","said"}]}
+ *
+ * in the objects' order, outcome XMIP_ACTED_* (28.3) and said the node's
+ * sentence. The surface asks each node once, carrying every object of that
+ * node (section 17's xmip_remote_act_v1). The node that owns each object
+ * decides: it checks the role, checks the object is still what its asker
+ * found it as and refuses it where it is not, nothing done, and acts, in
+ * one step, audited there per object with who acted. Only the Operator
+ * role acts; every role sees every action.
+ */
+#define XMIP_ACTION_KIND_ACT               0
+#define XMIP_ACTION_KIND_CONFIGURE         1
+#define XMIP_ACTION_KIND_OUTSIDE           2
+#define XMIP_ACTION_KIND_NOT_YET_AVAILABLE 3
+
+typedef XmipStatus (*XmipActionTypesFn)(uint8_t *out, size_t cap, size_t *out_len);
+typedef XmipStatus (*XmipActionPreviewFn)(XmipStr input, uint8_t *out, size_t cap,
+                                          size_t *out_len);
+
+#define XMIP_ACTION_TYPES_ENTRYPOINT   "xmip_action_types_v1"
+#define XMIP_ACTION_PREVIEW_ENTRYPOINT "xmip_action_preview_v1"
 
 #ifdef __cplusplus
 }

@@ -1,7 +1,7 @@
 <Project>
 
   <!--
-    How an Xmip module is built (ADR-0075):
+    How a Xmip module is built (ADR-0075):
 
     - NativeAOT exports xmip_create_module_v1 from Xmip.Module's assembly
       into the module's library, so the module's own code writes no export;

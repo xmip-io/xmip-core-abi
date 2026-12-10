@@ -162,18 +162,18 @@ pub type WaitFn = unsafe extern "C" fn(
     reason_len: *mut usize,
 ) -> i32;
 
-/// `xmip_remote_act_v1`: `act` on the `noun` called `target` of the node
-/// at `node`.
+/// `xmip_remote_act_v1`: the action `action` (section 30) on each of
+/// `objects`, a JSON array of `{"target","expected"}`, of the node at
+/// `node`, in one call: what came of each as JSON in `out`.
 pub type ActFn = unsafe extern "C" fn(
     remote: *const Remote,
     caller: u64,
     node: Str,
-    noun: Str,
-    target: Str,
-    act: Str,
-    said: *mut u8,
+    action: u32,
+    objects: Str,
+    out: *mut u8,
     cap: usize,
-    said_len: *mut usize,
+    out_len: *mut usize,
 ) -> i32;
 
 /// `xmip_remote_end_v1`: the follow ended and every wait woken.

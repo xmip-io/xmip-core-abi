@@ -10,7 +10,7 @@ public sealed class XmipStrTest
     {
         // Text beyond ASCII, and no cluster's name: the binding carries
         // text, whatever it names.
-        string text = "receive/orders — åäö";
+        string text = "ReceiveLocation/orders — åäö";
 
         using PinnedStr pinned = XmipStr.Pin(text);
 

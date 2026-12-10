@@ -24,7 +24,7 @@
 
 #include "xmip_event_library.h"
 
-#define SCOPE "xmip:///example/node/n1/receive/orders"
+#define SCOPE "xmip:///example/node/n1/ReceiveLocation/orders"
 
 static void print(const char *name, XmipStr value)
 {
