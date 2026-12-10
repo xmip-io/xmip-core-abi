@@ -18,9 +18,12 @@ namespace Xmip.Abi.Module;
 /// <see cref="XmipStrFromChars"/> and <see cref="XmipStrFromUtf8"/> do the
 /// work, one managed form each.
 /// </remarks>
-[CustomMarshaller(typeof(string), MarshalMode.ManagedToUnmanagedIn, typeof(XmipStrFromString))]
-[CustomMarshaller(typeof(ReadOnlySpan<char>), MarshalMode.ManagedToUnmanagedIn, typeof(XmipStrFromChars))]
-[CustomMarshaller(typeof(ReadOnlySpan<byte>), MarshalMode.ManagedToUnmanagedIn, typeof(XmipStrFromUtf8))]
+[CustomMarshaller(
+    typeof(string), MarshalMode.ManagedToUnmanagedIn, typeof(XmipStrFromString))]
+[CustomMarshaller(
+    typeof(ReadOnlySpan<char>), MarshalMode.ManagedToUnmanagedIn, typeof(XmipStrFromChars))]
+[CustomMarshaller(
+    typeof(ReadOnlySpan<byte>), MarshalMode.ManagedToUnmanagedIn, typeof(XmipStrFromUtf8))]
 public static class XmipStrMarshaller
 {
     /// <summary>The bytes encoded on the stack before text is allocated: a

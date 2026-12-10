@@ -12,7 +12,10 @@ namespace Xmip.Abi.Module;
 /// <see cref="XmipStrListFromStrings"/> does the work;
 /// <see cref="XmipStrMarshaller"/> is one string's.
 /// </remarks>
-[CustomMarshaller(typeof(ReadOnlySpan<string>), MarshalMode.ManagedToUnmanagedIn, typeof(XmipStrListFromStrings))]
+[CustomMarshaller(
+    typeof(ReadOnlySpan<string>),
+    MarshalMode.ManagedToUnmanagedIn,
+    typeof(XmipStrListFromStrings))]
 public static class XmipStrListMarshaller
 {
 }

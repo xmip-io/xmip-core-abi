@@ -33,4 +33,10 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
+  <!-- Its own analyzer rule. Added in the project file, which the SDK reads
+       before its targets turn these items into the compiler's list. -->
+  <ItemGroup>
+    <GlobalAnalyzerConfigFiles Include="interop.globalconfig" />
+  </ItemGroup>
+
 </Project>
