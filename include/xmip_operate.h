@@ -98,7 +98,7 @@ typedef XmipStr XmipScope;
  */
 typedef enum {
     XMIP_HEALTH_FINE      = 0,
-    XMIP_HEALTH_PAUSED      = 1,
+    XMIP_HEALTH_PAUSED    = 1,
     XMIP_HEALTH_WORKING   = 2,
     XMIP_HEALTH_STRESSED  = 3,
     XMIP_HEALTH_EXHAUSTED = 4,
@@ -801,7 +801,9 @@ typedef XmipStatus (*XmipPublicationRunFn)(const XmipPublication *publication,
  * is the runtime's; a surface writes none. Empty from, to, hops, line and
  * path for a scope on no node or beneath a node and none of the three.
  * XMIP_OK; XMIP_E_INVALID for no handle; XMIP_E_MALFORMED when scope is not
- * UTF-8. XMIP_OPERATE_VERSION is unchanged (ADR-0027, amendment 2026-11-11).
+ * UTF-8; XMIP_E_INTERNAL with why in out where the answer could not be
+ * written. XMIP_OPERATE_VERSION is unchanged (ADR-0027, amendment
+ * 2026-11-11).
  */
 typedef XmipStatus (*XmipPublicationFromToFn)(const XmipPublication *publication,
                                               XmipScope scope, uint8_t *out, size_t cap,
@@ -1028,7 +1030,7 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
 #define XMIP_EVENT_SOURCE_UNREGISTERED "The Xmip event source is not registered and registering it needs elevation once (Install-XmipPrerequisite does it), so this is written under the .NET Runtime source."
 
 /* ===================================================================== */
-/* 10. cluster.xmip, read, edited and sliced                  */
+/* 10. cluster.xmip, read, edited and sliced                             */
 /* ===================================================================== */
 
 /*
@@ -1051,7 +1053,8 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
  * is written into out as UTF-8, its true byte length in out_len whether or
  * not it fit, as xmip_validate_v1 writes its report. XMIP_OK with the
  * answer; XMIP_E_INVALID with the refusal, one sentence, in out;
- * XMIP_E_MALFORMED when input or argument is not UTF-8.
+ * XMIP_E_MALFORMED when input or argument is not UTF-8 or does not read as
+ * the TOML or JSON its export takes, with why in out.
  *
  * What crosses is JSON, in memory only (ADR-0031 clause 2):
  *   xmip_cluster_views_v1     a cluster's cluster.xmip in; one view per
@@ -1182,7 +1185,8 @@ typedef XmipStatus (*XmipDesignFn)(XmipStr input, XmipStr argument,
  * calls callback with context for each Event, on a thread the runtime starts
  * for this subscription and never on the publisher's; the Event and its
  * strings are valid for that call only. One callback at a time per
- * subscription. XMIP_E_CAPACITY when the thread could not be started.
+ * subscription. XMIP_E_CAPACITY with why in said when the thread could not
+ * be started.
  *
  * xmip_event_unsubscribe_v1 releases either kind of handle. For a listening
  * one it returns once the callback in progress has returned - except when it
@@ -1842,7 +1846,7 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * the node or the door, opening REFUSED; XMIP_E_INVALID no action Xmip
  * declares; XMIP_E_IO, opening FAILED, Xmip Storage did not answer and
  * nothing changed. XMIP_E_UNAVAILABLE, the reason in out, the node did not
- * answer; XMIP_E_MALFORMED for objects that do not read.
+ * answer; XMIP_E_MALFORMED, why in out, for objects that do not read.
  *
  * xmip_remote_end_v1 ends the follow and wakes every wait, from any
  * thread, while a call may still be in flight on another; a binding asks
@@ -1856,8 +1860,10 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * anchors; each proven caller holds the role of the list naming it -
  * observers, operators, developers, one name a line, as a node's [operate]
  * lists them (ADR-0009, amendment 2026-11-07) - and a caller no list names
- * holds none (section 18). A name two lists name is refused. Every act is
- * audited as program. XMIP_OK; XMIP_E_IO with why in report.
+ * holds none (section 18). Every act is audited as program. XMIP_OK;
+ * XMIP_E_INVALID with why in report for a name two lists name; XMIP_E_IO
+ * with why in report where it could not listen; XMIP_E_MALFORMED when a
+ * string is not UTF-8.
  * xmip_operate_serve_local_v2 serves the same on this machine's local
  * endpoint called local, each caller the account its process runs as,
  * named by the lists as the operating system names it; the plain text
@@ -2105,8 +2111,10 @@ typedef XmipStatus (*XmipOperatorSignFn)(XmipStr configuration, XmipStr request,
  * chain where one is named, never over a file; out the chain, PEM, leaf
  * first. XMIP_E_INVALID with the refusal, one sentence: "No file at <path>."
  * where the request is not there, a chain named that is there already, or
- * the authority's refusal, each opening REFUSED: but the first. A node's
- * build only. Optional symbol; XMIP_OPERATE_VERSION is unchanged.
+ * the authority's refusal, each opening REFUSED: but the first.
+ * XMIP_E_MALFORMED with why for an argument that does not read as its
+ * JSON. A node's build only. Optional symbol; XMIP_OPERATE_VERSION is
+ * unchanged.
  */
 #define XMIP_OPERATOR_SIGN_FILE_ENTRYPOINT "xmip_operator_sign_file_v1"
 
@@ -2149,8 +2157,9 @@ typedef XmipStatus (*XmipDatabaseUpgradeFn)(XmipStr server, uint32_t from, uint3
  * xmip_database_upgrade_v1 answers it; argument the folder, made where it
  * is not. No script is written where any of their files is there already;
  * out the paths written, a JSON array. XMIP_E_INVALID with the refusal,
- * one sentence. A node's build only. Optional symbol;
- * XMIP_OPERATE_VERSION is unchanged.
+ * one sentence; XMIP_E_MALFORMED with why for an input that does not read
+ * as its JSON. A node's build only. Optional symbol; XMIP_OPERATE_VERSION
+ * is unchanged.
  */
 #define XMIP_DATABASE_WRITE_ENTRYPOINT "xmip_database_write_v1"
 
@@ -2357,9 +2366,10 @@ typedef XmipStatus (*XmipNodeIssueFn)(XmipStr authority, XmipStr name, XmipStr n
  *            names, valid now, reaching anchors.pem where the folder holds
  *            one - and written as node.pem, node.key and anchors.pem.
  * Every act is the capability's; nothing is decided here. XMIP_E_INVALID
- * with the refusal in words; XMIP_E_MALFORMED when a string is not UTF-8.
- * Pure, as section 7. A node's build only, as section 22. Optional symbol;
- * XMIP_OPERATE_VERSION is unchanged.
+ * with the refusal in words; XMIP_E_MALFORMED when a string is not UTF-8 or
+ * the arguments are not a JSON object, with why. Pure, as section 7. A
+ * node's build only, as section 22. Optional symbol; XMIP_OPERATE_VERSION
+ * is unchanged.
  */
 typedef XmipStatus (*XmipAuthorityFn)(XmipStr act, XmipStr arguments, uint8_t *out,
                                       size_t cap, size_t *out_len);
@@ -2909,13 +2919,14 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  * Asked, in one shape (XmipSurfaceAskFn): caller a caller this process
  * holds (section 18; 0 for this side), input and argument what is asked,
  * the answer in out as UTF-8, its true length in out_len; XMIP_OK with the
- * answer, XMIP_E_INVALID with the refusal, one sentence. An act is taken
+ * answer, XMIP_E_INVALID with the refusal, one sentence; XMIP_E_MALFORMED
+ * with why where input is not the JSON its export reads. An act is taken
  * once: ask with room for its answer, not again.
  *   xmip_surface_source_v1       where its answers come from, in words.
  *   xmip_surface_standing_v1     {"connected","reason","gathers","declines"}:
  *                                whether its node answered when last asked
  *                                (a snapshot: whether its file is there),
- *                                why not, whether it follows its clusters
+ *                                why not, whether it follows its cluster's
  *                                gathered view, and why it declines every
  *                                act - a snapshot's words - empty where an
  *                                act is asked at a node's door, so a
@@ -2967,8 +2978,11 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                many times and the revision last told. The
  *                                first wait starts the one follow every
  *                                waiter shares, which tells once at once.
+ *                                XMIP_E_CAPACITY, nothing told, when the
+ *                                follow's thread could not be started.
  *
- * Pure, in section 10's shape, a refusal XMIP_E_INVALID:
+ * Pure, in section 10's shape, a refusal XMIP_E_INVALID, an input that does
+ * not read as its JSON XMIP_E_MALFORMED with why:
  *   xmip_surface_decided_v1      the surface asked for - input {"asked":
  *                                "line"|"host"|"cluster","cluster",
  *                                "remote","local","snapshot","kept","base",
@@ -3106,15 +3120,18 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          the document's path, the status and the problems
  *                          the runtime listed.
  *
- * A run and a node's declaration, section 10's shape, JSON both ways:
- *   xmip_run_said_v1        a run, observe::Run's JSON, in; out
+ * A run and a node's declaration, section 10's shape, JSON both ways,
+ * XMIP_E_MALFORMED with why where the JSON given does not read:
+ *   xmip_run_said_v1       a run, observe::Run's JSON, in; out
  *                           {"said","line","started":[{"node","roles",
  *                           "capabilities","refusal"}]}, one started node for
  *                           each of its roles' entries.
  *   xmip_capability_said_v1 {"node","roles","capabilities","published",
- *                           "refusal"} in; out {"said","words","line",
- *                           "purpose","stages","named","origin"}, named its
- *                           Node capabilities in one phrase.
+ *                           "evidence","refusal"} in, the first four
+ *                           needed, evidence and refusal empty where left
+ *                           out; out {"said","words","line","purpose",
+ *                           "stages","named","origin"}, named its Node
+ *                           capabilities in one phrase.
  *   xmip_cluster_said_v1    {"name","short_name","file"} in, any left out
  *                           empty; out {"shown","title"}: the short name the
  *                           cluster's file declares, else its name, and the
@@ -3152,8 +3169,10 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          greatest first, a word ascending, the identifier
  *                          breaking a tie (ADR-0066, amendment 2026-12-08)
  *                          - or XMIP_E_INVALID with the REFUSED sentence of
- *                          a column or an order the list does not take.
- *   xmip_list_columns_v1   the columns a list sorts by, its first the
+ *                          a column or an order the list does not take;
+ *                          XMIP_E_MALFORMED with why where the JSON given
+ *                          does not read.
+ *   xmip_list_columns_v1  the columns a list sorts by, its first the
  *                          default, static, in the fill shape of section 7.
  *   xmip_list_words_v1     XMIP_LIST_WORD_*, from two texts: a
  *                          Subscription's scope (node, name), a Dead Message
@@ -3439,8 +3458,8 @@ typedef XmipStatus (*XmipPublicationInstancesFn)(const XmipPublication *publicat
  * reason a surface greys it with ("not while it is paused"). An action that
  * is no act is greyed on every object, said in its own words: a Configure
  * says what to change in cluster.xmip, an Outside who does it. Pure.
- * XMIP_OK; XMIP_E_INVALID with the refusal for no action Xmip declares or
- * an input that does not read.
+ * XMIP_OK; XMIP_E_INVALID with the refusal for no action Xmip declares;
+ * XMIP_E_MALFORMED with why for an input that does not read.
  *
  * The act is asked through a surface (section 28.2), xmip_surface_act_v1,
  * input {"action","objects":[{"node","target","expected"}]} - expected the

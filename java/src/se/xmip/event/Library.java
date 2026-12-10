@@ -4,9 +4,9 @@
 package se.xmip.event;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -16,16 +16,20 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * The runtime's library, loaded by path, and xmip_operate.h section 11's six
- * symbols looked up once by the names the header gives them. Thin: which
- * Events a filter matches, whether a subscriber may see them, the queue and
- * the audit are the runtime's (ADR-0065). Outlives every EventSubscription.
+ * The runtime's library, loaded by path, and the symbols of xmip_operate.h
+ * section 11 a subscriber calls, looked up once by the names the header gives
+ * them. Thin: which Events a filter matches, whether a subscriber may see
+ * them, the queue and the audit are the runtime's (ADR-0065). Outlives every
+ * EventSubscription.
+ *
+ * <p>An expected outcome is an {@link Answer}; an exception is a defect or a
+ * caller's mistake, never a refusal.
  */
 public final class Library implements AutoCloseable {
     public static final String SUBSCRIBE_ENTRYPOINT = "xmip_event_subscribe_v1";
@@ -38,14 +42,34 @@ public final class Library implements AutoCloseable {
     public static final String BATCH_UNHEARD_ENTRYPOINT = "xmip_event_batch_unheard_v1";
     public static final String UNHEARD_ENTRYPOINT = "xmip_event_unheard_v1";
 
-    /** {@code XMIP_OK} and {@code XMIP_E_TIMEOUT}, xmip_module.h section 3. */
+    /** {@code XMIP_OK}, xmip_module.h section 3. */
     static final int OK = 0;
+    /** {@code XMIP_E_NOT_FOUND}: a library that does not load, or lacks a symbol. */
+    static final int E_NOT_FOUND = -4;
+    /** {@code XMIP_E_TIMEOUT}: nothing arrived while a drain waited. */
     static final int E_TIMEOUT = -21;
+
+    private static final List<String> ENTRYPOINTS = List.of(SUBSCRIBE_ENTRYPOINT,
+            NEXT_ENTRYPOINT, BATCH_FREE_ENTRYPOINT, LISTEN_ENTRYPOINT, UNSUBSCRIBE_ENTRYPOINT,
+            PUBLISH_ENTRYPOINT, AUTHORIZE_ENTRYPOINT, BATCH_UNHEARD_ENTRYPOINT,
+            UNHEARD_ENTRYPOINT);
+
+    /** The room the sentence that refused a subscription is given. */
+    private static final long SAID = 512;
 
     private static final FunctionDescriptor CALLBACK =
             FunctionDescriptor.ofVoid(ADDRESS, ADDRESS);
     private static final FunctionDescriptor DECIDE = FunctionDescriptor.of(JAVA_INT, ADDRESS,
             Layout.STR, Layout.STR, Layout.STR, Layout.STR, Layout.STR);
+
+    /** The listening upcall's target, bound to each callback. */
+    private static final MethodHandle CALLED = target("called", MethodType.methodType(
+            void.class, Consumer.class, MemorySegment.class, MemorySegment.class));
+    /** The policy's upcall target, bound to each policy. */
+    private static final MethodHandle DECIDED = target("decided", MethodType.methodType(
+            int.class, Function.class, MemorySegment.class, MemorySegment.class,
+            MemorySegment.class, MemorySegment.class, MemorySegment.class,
+            MemorySegment.class));
 
     private final Arena loaded;
     private final Linker linker = Linker.nativeLinker();
@@ -56,14 +80,11 @@ public final class Library implements AutoCloseable {
     private final MethodHandle unsubscribe;
     private final MethodHandle publish;
     private final MethodHandle authorize;
-    /** The policy's upcall, alive until it is replaced. */
-    private Arena policy;
     private final MethodHandle batchUnheard;
     private final MethodHandle unheard;
 
-    private Library(Path path) {
-        loaded = Arena.ofShared();
-        SymbolLookup lookup = SymbolLookup.libraryLookup(path, loaded);
+    private Library(Arena loaded, SymbolLookup lookup) {
+        this.loaded = loaded;
         subscribe = bind(lookup, SUBSCRIBE_ENTRYPOINT, FunctionDescriptor.of(JAVA_INT,
                 Layout.STR, Layout.STR, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, JAVA_LONG,
                 ADDRESS));
@@ -84,15 +105,33 @@ public final class Library implements AutoCloseable {
                 FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
     }
 
-    /** Load the runtime's library at {@code path}. */
-    public static Library load(Path path) {
-        return new Library(path);
+    /**
+     * Load the runtime's library at {@code path}: refused
+     * {@code XMIP_E_NOT_FOUND} where it does not load or lacks a symbol.
+     */
+    public static Answer<Library> load(Path path) {
+        Arena loaded = Arena.ofShared();
+        SymbolLookup lookup;
+        try {
+            lookup = SymbolLookup.libraryLookup(path, loaded);
+        } catch (IllegalArgumentException _) {
+            // The JDK says a library that does not load by throwing; the
+            // caller is told by a value.
+            loaded.close();
+            return new Answer.Refusal<>(E_NOT_FOUND, "cannot load " + path);
+        }
+        for (String name : ENTRYPOINTS) {
+            if (lookup.find(name).isEmpty()) {
+                loaded.close();
+                return new Answer.Refusal<>(E_NOT_FOUND, "the library has no " + name);
+            }
+        }
+        return new Answer.Given<>(new Library(loaded, lookup));
     }
 
+    /** {@code name}'s downcall; load found every name before the library was made. */
     private MethodHandle bind(SymbolLookup lookup, String name, FunctionDescriptor shape) {
-        MemorySegment symbol = lookup.find(name).orElseThrow(
-                () -> new EventException(-4, "the library has no " + name));
-        return linker.downcallHandle(symbol, shape);
+        return linker.downcallHandle(lookup.findOrThrow(name), shape);
     }
 
     /**
@@ -100,13 +139,13 @@ public final class Library implements AutoCloseable {
      * subscription is audited (an empty directory: the capability decides).
      * No argument names the subscriber: it is the account this process runs
      * as, resolved through the Parties of the node serving in the process
-     * (ADR-0019, amendment 2026-11-11). Throws {@link EventException}, with
-     * the sentence that refused it, where no node serves or no Party holds the
+     * (ADR-0019, amendment 2026-11-11). Refused {@code XMIP_E_AUTH}, with the
+     * sentence that refused it, where no node serves or no Party holds the
      * account, or where the authorization gate refuses the Party.
      */
-    public EventSubscription subscribe(String program, String directory, Filter filter,
+    public Answer<EventSubscription> subscribe(String program, String directory, Filter filter,
             long capacity) {
-        return open(program, directory, filter, capacity, null);
+        return subscription(program, directory, filter, capacity, null);
     }
 
     /**
@@ -114,9 +153,9 @@ public final class Library implements AutoCloseable {
      * starts for this subscription, one call at a time. An exception the
      * callback throws is dropped, since nothing may unwind into the runtime.
      */
-    public EventSubscription listen(String program, String directory, Filter filter,
+    public Answer<EventSubscription> listen(String program, String directory, Filter filter,
             long capacity, Consumer<Event> callback) {
-        return open(program, directory, filter, capacity, callback);
+        return subscription(program, directory, filter, capacity, callback);
     }
 
     /** One attempt to subscribe, as the program's policy is asked of it. */
@@ -131,30 +170,21 @@ public final class Library implements AutoCloseable {
      * It replaces the policy handed before; {@code null} hands none. An
      * exception it throws is no opinion.
      */
-    public synchronized void authorizeBy(Function<Asked, Boolean> decide) {
-        Arena next = decide == null ? null : Arena.ofShared();
+    public void authorizeBy(Function<Asked, Boolean> decide) {
+        // Never closed: the hub may still ask a policy it read before the
+        // next was handed (open problem 66), so every upcall handed stays.
+        Arena handed = decide == null ? null : Arena.ofShared();
         try {
-            MemorySegment stub = MemorySegment.NULL;
-            if (decide != null) {
-                MethodHandle asked = MethodHandles.lookup().findStatic(Library.class, "decided",
-                        MethodType.methodType(int.class, Function.class, MemorySegment.class,
-                                MemorySegment.class, MemorySegment.class, MemorySegment.class,
-                                MemorySegment.class, MemorySegment.class)).bindTo(decide);
-                stub = linker.upcallStub(asked, DECIDE, next);
-            }
+            MemorySegment stub = decide == null ? MemorySegment.NULL
+                    : linker.upcallStub(DECIDED.bindTo(decide), DECIDE, handed);
             int status = (int) authorize.invokeExact(stub, MemorySegment.NULL);
             if (status != OK) {
-                throw new EventException(status, "");
+                throw unanswerable(status, AUTHORIZE_ENTRYPOINT);
             }
-        } catch (EventException | Error failed) {
-            closeQuietly(next);
-            throw failed;
         } catch (Throwable failed) {
-            closeQuietly(next);
-            throw new IllegalStateException(failed);
+            release(handed);
+            throw rethrown(failed);
         }
-        closeQuietly(policy);
-        policy = next;
     }
 
     /** The policy's upcall: one attempt, read, decided. */
@@ -167,7 +197,7 @@ public final class Library implements AutoCloseable {
                     Layout.text(mechanism, 0), Layout.text(value, 0), Layout.text(scope, 0),
                     Layout.text(type, 0)));
             return said == null ? 0 : said ? 1 : -1;
-        } catch (Throwable ignored) {
+        } catch (Throwable _) {
             return 0;
         }
     }
@@ -179,12 +209,14 @@ public final class Library implements AutoCloseable {
      * which is never drained, asks.
      */
     public String unheard() {
-        return written((out, cap, len) -> (int) unheard.invokeExact(out, cap, len));
+        return written((out, cap, len) -> (int) unheard.invokeExact(out, cap, len),
+                UNHEARD_ENTRYPOINT);
     }
 
     /** Who was not heard when {@code batch} was drained, as the header writes it. */
     String batchUnheard(MemorySegment batch) {
-        return written((out, cap, len) -> (int) batchUnheard.invokeExact(batch, out, cap, len));
+        return written((out, cap, len) -> (int) batchUnheard.invokeExact(batch, out, cap, len),
+                BATCH_UNHEARD_ENTRYPOINT);
     }
 
     /** A call that writes JSON into a buffer. */
@@ -193,7 +225,7 @@ public final class Library implements AutoCloseable {
     }
 
     /** What {@code writer} wrote, asked again with room where it did not fit. */
-    private static String written(Writer writer) {
+    private static String written(Writer writer, String call) {
         long size = 4096;
         while (true) {
             try (Arena arena = Arena.ofConfined()) {
@@ -201,36 +233,34 @@ public final class Library implements AutoCloseable {
                 MemorySegment len = arena.allocate(JAVA_LONG);
                 int status = writer.write(out, size, len);
                 if (status != OK) {
-                    throw new EventException(status, "");
+                    throw unanswerable(status, call);
                 }
                 long length = len.get(JAVA_LONG, 0);
                 if (length <= size) {
-                    byte[] text = new byte[(int) length];
-                    MemorySegment.copy(out, JAVA_BYTE, 0, text, 0, text.length);
-                    return new String(text, StandardCharsets.UTF_8);
+                    return out.getString(0, UTF_8, length);
                 }
                 size = length;
-            } catch (EventException | Error failed) {
-                throw failed;
             } catch (Throwable failed) {
-                throw new IllegalStateException(failed);
+                throw rethrown(failed);
             }
         }
     }
 
-    /** Hand {@code event} to every matching subscription; how many queues took it. */
-    public long publish(Event event) {
+    /**
+     * Hand {@code event} to every matching subscription: how many queues took
+     * it, or the refusal of an Event that is not one ({@code XMIP_E_INVALID},
+     * {@code XMIP_E_MALFORMED}).
+     */
+    public Answer<Long> publish(Event event) {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment delivered = arena.allocate(JAVA_LONG);
             int status = (int) publish.invokeExact(Layout.event(arena, event), delivered);
             if (status != OK) {
-                throw new EventException(status, "");
+                return new Answer.Refusal<>(status, "");
             }
-            return delivered.get(JAVA_LONG, 0);
-        } catch (EventException | Error failed) {
-            throw failed;
+            return new Answer.Given<>(delivered.get(JAVA_LONG, 0));
         } catch (Throwable failed) {
-            throw new IllegalStateException(failed);
+            throw rethrown(failed);
         }
     }
 
@@ -243,57 +273,46 @@ public final class Library implements AutoCloseable {
         loaded.close();
     }
 
-    private EventSubscription open(String program, String directory, Filter filter,
-            long capacity, Consumer<Event> callback) {
+    private Answer<EventSubscription> subscription(String program, String directory,
+            Filter filter, long capacity, Consumer<Event> callback) {
         Arena upcall = callback == null ? null : Arena.ofShared();
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment out = arena.allocate(ADDRESS);
-            MemorySegment said = arena.allocate(512, 1);
+            MemorySegment said = arena.allocate(SAID, 1);
             MemorySegment saidLen = arena.allocate(JAVA_LONG);
             MemorySegment wire = Layout.filter(arena, filter);
             MemorySegment p = Layout.str(arena, program);
             MemorySegment d = Layout.str(arena, directory);
             int status;
             if (callback == null) {
-                status = (int) subscribe.invokeExact(p, d, wire, capacity, out, said,
-                        said.byteSize(), saidLen);
+                status = (int) subscribe.invokeExact(p, d, wire, capacity, out, said, SAID,
+                        saidLen);
             } else {
-                MethodHandle called = MethodHandles.lookup().findStatic(Library.class,
-                        "called", MethodType.methodType(void.class, Consumer.class,
-                                MemorySegment.class, MemorySegment.class)).bindTo(callback);
-                MemorySegment stub = linker.upcallStub(called, CALLBACK, upcall);
+                MemorySegment stub = linker.upcallStub(CALLED.bindTo(callback), CALLBACK, upcall);
                 status = (int) listen.invokeExact(p, d, wire, capacity, stub,
-                        MemorySegment.NULL, out, said, said.byteSize(), saidLen);
+                        MemorySegment.NULL, out, said, SAID, saidLen);
             }
             if (status != OK) {
-                byte[] text = new byte[(int) saidLen.get(JAVA_LONG, 0)];
-                MemorySegment.copy(said, JAVA_BYTE, 0, text, 0, text.length);
-                throw new EventException(status, new String(text, StandardCharsets.UTF_8));
+                release(upcall);
+                // said_len is the sentence's true length, whether or not it fit.
+                long length = Math.min(saidLen.get(JAVA_LONG, 0), SAID);
+                return new Answer.Refusal<>(status, said.getString(0, UTF_8, length));
             }
-            return new EventSubscription(this, out.get(ADDRESS, 0), upcall);
-        } catch (EventException | Error failed) {
-            closeQuietly(upcall);
-            throw failed;
+            return new Answer.Given<>(new EventSubscription(this, out.get(ADDRESS, 0), upcall));
         } catch (Throwable failed) {
-            closeQuietly(upcall);
-            throw new IllegalStateException(failed);
+            release(upcall);
+            throw rethrown(failed);
         }
     }
 
-    private static void closeQuietly(Arena arena) {
-        if (arena != null) {
-            arena.close();
-        }
-    }
-
-    /** The upcall: one Event, copied out, handed to the callback. */
+    /** The listening upcall: one Event, copied out, handed to the callback. */
     @SuppressWarnings("unused")
     private static void called(Consumer<Event> callback, MemorySegment context,
             MemorySegment event) {
         try {
             callback.accept(Layout.event(event));
-        } catch (Throwable ignored) {
-            // Nothing may unwind into the runtime's thread.
+        } catch (Throwable _) {
+            // Nothing may unwind into the runtime's thread: the JVM would end.
         }
     }
 
@@ -302,7 +321,7 @@ public final class Library implements AutoCloseable {
         try {
             return (int) next.invokeExact(handle, millis, max, batch, events, len, refused);
         } catch (Throwable failed) {
-            throw new IllegalStateException(failed);
+            throw rethrown(failed);
         }
     }
 
@@ -310,7 +329,7 @@ public final class Library implements AutoCloseable {
         try {
             batchFree.invokeExact(batch);
         } catch (Throwable failed) {
-            throw new IllegalStateException(failed);
+            throw rethrown(failed);
         }
     }
 
@@ -318,7 +337,37 @@ public final class Library implements AutoCloseable {
         try {
             unsubscribe.invokeExact(handle);
         } catch (Throwable failed) {
-            throw new IllegalStateException(failed);
+            throw rethrown(failed);
+        }
+    }
+
+    /** A status the header does not give from {@code call}: a defect, never a refusal. */
+    static IllegalStateException unanswerable(int status, String call) {
+        return new IllegalStateException(
+                "Xmip status " + status + " is not an answer " + call + " gives");
+    }
+
+    /** {@code failed} itself where it is unchecked; else in an IllegalStateException. */
+    private static RuntimeException rethrown(Throwable failed) {
+        return switch (failed) {
+            case RuntimeException unchecked -> unchecked;
+            case Error error -> throw error;
+            default -> new IllegalStateException(failed);
+        };
+    }
+
+    private static void release(Arena arena) {
+        if (arena != null) {
+            arena.close();
+        }
+    }
+
+    /** One of this class's upcall targets, found once. */
+    private static MethodHandle target(String name, MethodType type) {
+        try {
+            return MethodHandles.lookup().findStatic(Library.class, name, type);
+        } catch (ReflectiveOperationException missing) {
+            throw new IllegalStateException("Library has no upcall target " + name, missing);
         }
     }
 }

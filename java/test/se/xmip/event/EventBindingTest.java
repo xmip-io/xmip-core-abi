@@ -8,6 +8,7 @@ import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,17 +43,25 @@ public final class EventBindingTest {
         }
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) throws IOException {
         if (args.length < 3) {
             System.err.println("usage: EventBindingTest <runtime library> <audit directory>"
                     + " <include directory>");
             System.exit(2);
         }
         String directory = args[1];
-        theHeaderNumbersAreTheBindings(Path.of(args[2]));
-        try (Library xmip = Library.load(Path.of(args[0]))) {
-            aProgramSubscribingNamesNoPartyOfItsOwn(xmip, directory);
-            anEventPublishedHereCrossesWhole(xmip);
+        Map<String, Integer> statuses = theHeaderNumbersAreTheBindings(Path.of(args[2]));
+        check(refused(Library.load(Path.of("no such library")), Library.E_NOT_FOUND),
+                "a library that does not load is XMIP_E_NOT_FOUND");
+        switch (Library.load(Path.of(args[0]))) {
+            case Answer.Refusal(var _, var said) -> check(false, "the library loads: " + said);
+            case Answer.Given(var loaded) -> {
+                try (Library xmip = loaded) {
+                    aProgramSubscribingNamesNoPartyOfItsOwn(xmip, directory,
+                            statuses.get("E_AUTH"));
+                    anEventPublishedHereCrossesWhole(xmip, statuses.get("E_MALFORMED"));
+                }
+            }
         }
         if (failures > 0) {
             System.out.println("FAILED. " + failures + " check(s) of the Java binding");
@@ -61,28 +70,49 @@ public final class EventBindingTest {
         System.out.println("OK. Java binding");
     }
 
-    private static Map<String, Integer> numbers(String header, String prefix) {
+    /** Whether {@code answer} is a refusal with {@code status}. */
+    private static boolean refused(Answer<?> answer, int status) {
+        return answer instanceof Answer.Refusal(var actual, _) && actual == status;
+    }
+
+    /** The sentence of a refusal with {@code status}; a subscription given is closed. */
+    private static Optional<String> refusal(Answer<EventSubscription> answer, int status) {
+        return switch (answer) {
+            case Answer.Given(var subscription) -> {
+                subscription.close();
+                yield Optional.empty();
+            }
+            case Answer.Refusal(var actual, var said) ->
+                actual == status ? Optional.of(said) : Optional.empty();
+        };
+    }
+
+    private static Map<String, Integer> numbers(String header, String pattern) {
         Map<String, Integer> found = new TreeMap<>();
-        Matcher m = Pattern.compile(prefix + "(\\w+)\\s*=\\s*(\\d+)").matcher(header);
+        Matcher m = Pattern.compile(pattern).matcher(header);
         while (m.find()) {
             found.put(m.group(1), Integer.parseInt(m.group(2)));
         }
         return found;
     }
 
-    private static void theHeaderNumbersAreTheBindings(Path include) throws IOException {
+    /** Every check of the header's numbers and names; the statuses, by name. */
+    private static Map<String, Integer> theHeaderNumbersAreTheBindings(Path include)
+            throws IOException {
         String operate = Files.readString(include.resolve("xmip_operate.h"));
         String module = Files.readString(include.resolve("xmip_module.h"));
         Map<String, Integer> outcomes = new TreeMap<>();
         for (Outcome outcome : Outcome.values()) {
             outcomes.put(outcome.name(), outcome.code());
         }
-        check(outcomes.equals(numbers(operate, "XMIP_OUTCOME_")), "XmipOutcome is the header's");
+        check(outcomes.equals(numbers(operate, "XMIP_OUTCOME_(\\w+)\\s*=\\s*(\\d+)")),
+                "XmipOutcome is the header's");
         Map<String, Integer> actions = new TreeMap<>();
         for (Action action : Action.values()) {
             actions.put(action.name(), action.code());
         }
-        check(actions.equals(numbers(operate, "XMIP_ACTION_")), "XmipAction is the header's");
+        check(actions.equals(numbers(operate, "XMIP_ACTION_(\\w+)\\s*=\\s*(\\d+)")),
+                "XmipAction is the header's");
 
         Map<String, String> entrypoints = new TreeMap<>();
         Matcher m = Pattern.compile("#define XMIP_EVENT_(\\w+)_ENTRYPOINT\\s+\"(\\w+)\"")
@@ -101,55 +131,49 @@ public final class EventBindingTest {
         // binding: every name this binds is the header's.
         check(!bound.isEmpty() && entrypoints.entrySet().containsAll(bound.entrySet()),
                 "the entrypoint names are the header's");
-        check(module.matches("(?s).*#define XMIP_OK\\s+" + Library.OK + "\\b.*")
-                && module.matches("(?s).*#define XMIP_E_TIMEOUT\\s+\\(" + Library.E_TIMEOUT
-                        + "\\).*"), "XMIP_OK and XMIP_E_TIMEOUT are the header's");
+
+        Map<String, Integer> statuses =
+                numbers(module, "#define XMIP_(OK|E_\\w+)\\s+\\(?(-?\\d+)\\)?");
+        Map<String, Integer> named = Map.of("OK", Library.OK,
+                "E_NOT_FOUND", Library.E_NOT_FOUND, "E_TIMEOUT", Library.E_TIMEOUT);
+        check(statuses.entrySet().containsAll(named.entrySet()),
+                "XMIP_OK, XMIP_E_NOT_FOUND and XMIP_E_TIMEOUT are the header's");
+        return statuses;
     }
 
     private static Object get(Field field) {
         try {
             return field.get(null);
         } catch (IllegalAccessException failed) {
-            throw new IllegalStateException(failed);
+            throw new IllegalStateException("a public constant is not readable", failed);
         }
     }
 
-    private static void aProgramSubscribingNamesNoPartyOfItsOwn(Library xmip, String directory) {
+    private static void aProgramSubscribingNamesNoPartyOfItsOwn(Library xmip, String directory,
+            int auth) {
         // Whatever the policy allows, a subscriber must prove to be a Party.
-        xmip.authorizeBy(asked -> Boolean.TRUE);
+        xmip.authorizeBy(_ -> Boolean.TRUE);
         Filter here = Filter.at("xmip:///java-proven");
-        try {
-            xmip.subscribe(PROGRAM, directory, here, 0).close();
-            check(false, "subscribe where no node serves is refused");
-        } catch (EventException refused) {
-            check(refused.status() == -23, "subscribe where no node serves is XMIP_E_AUTH");
-            check(refused.getMessage().contains(NO_PARTY),
-                    "the sentence says no Party holds the account");
-            System.out.println("        said: " + refused.getMessage());
-        }
-        try {
-            xmip.listen(PROGRAM, directory, here, 0, event -> { }).close();
-            check(false, "listen where no node serves is refused");
-        } catch (EventException refused) {
-            check(refused.status() == -23, "listen is refused alike");
-        }
+        Optional<String> said = refusal(xmip.subscribe(PROGRAM, directory, here, 0), auth);
+        check(said.isPresent(), "subscribe where no node serves is XMIP_E_AUTH");
+        check(said.filter(sentence -> sentence.contains(NO_PARTY)).isPresent(),
+                "the sentence says no Party holds the account");
+        System.out.println("        said: " + said.orElse(""));
+        check(refusal(xmip.listen(PROGRAM, directory, here, 0, _ -> { }), auth).isPresent(),
+                "listen is refused alike");
     }
 
-    private static void anEventPublishedHereCrossesWhole(Library xmip) {
+    private static void anEventPublishedHereCrossesWhole(Library xmip, int malformed) {
         String scope = "xmip:///java-proven/node/n1/ReceiveLocation/orders";
         Event raised = new Event("", "se.xmip.receive.failure", 0, Action.RECEIVE,
                 Outcome.FAILURE, scope, "", "", "", "", "", "orders", "",
                 Map.of("status", "refused"));
-        check(xmip.publish(raised) == 0,
+        check(xmip.publish(raised) instanceof Answer.Given(var taken) && taken == 0L,
                 "an Event is published, and no subscription here takes it");
-        Event malformed = new Event("", "se.xmip.receive.failure", 0, Action.RECEIVE,
+        Event notUuid = new Event("", "se.xmip.receive.failure", 0, Action.RECEIVE,
                 Outcome.FAILURE, scope, "not a uuid", "", "", "", "", "orders", "", Map.of());
-        try {
-            xmip.publish(malformed);
-            check(false, "an identifier that is not a UUID is refused");
-        } catch (EventException refused) {
-            check(refused.status() == -10, "an identifier that is not a UUID is XMIP_E_MALFORMED");
-        }
+        check(refused(xmip.publish(notUuid), malformed),
+                "an identifier that is not a UUID is XMIP_E_MALFORMED");
         check(xmip.unheard().equals("{\"unheard\":[]}"), "nobody unheard is said so");
     }
 }

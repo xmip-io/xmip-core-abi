@@ -5,7 +5,7 @@
 the boundary and nothing more: which Events a filter matches, whether a
 subscriber may see them, the queue and the audit are the runtime's.
 
-- `Library(path)` loads the runtime's library and looks up the
+- `Library.load(path)` loads the runtime's library and looks up the
   `XMIP_EVENT_*_ENTRYPOINT` symbols a subscriber calls once. `authorize_by(decide)`
   hands the hub the program's policy of who may subscribe — being in the
   process admits nobody (ADR-0065, amendment 2026-09-26) — and `unheard()` lists the members
@@ -20,12 +20,16 @@ subscriber may see them, the queue and the audit are the runtime's.
   runtime starts, one call at a time.
 - `publish(event)` returns how many subscriptions took it. An empty `id` is
   minted and a `time_unix_nanos` of 0 is now.
-- Any status other than `XMIP_OK` raises `EventError`, carrying the status
-  and, for a refused subscription, the sentence that refused it.
+- An expected outcome is a value, never an exception: `load`, `subscribe`,
+  `listen` and `publish` return a `Refusal` in place of what they give,
+  carrying the status and, for a refused subscription, the sentence that
+  refused it (`XMIP_E_NOT_FOUND` for a library that does not load or lacks
+  a symbol). A status the header does not give from a call is a defect and
+  raises `RuntimeError`.
 - No argument names the subscriber: it is the account this process runs
   as, resolved through the Parties of the node serving in the process
   (ADR-0019, amendment 2026-11-11). Where no node serves, or no Party holds
-  the account, `subscribe` and `listen` raise `EventError` with
+  the account, `subscribe` and `listen` return a `Refusal` with
   `XMIP_E_AUTH`. Only code in a node's own process can subscribe, and no
   export lets a node serve in a Python program's process yet, so the
   snippet below is refused there today (open problem 66).
@@ -33,14 +37,20 @@ subscriber may see them, the queue and the audit are the runtime's.
 ## Use
 
 ```python
-from xmip_event import Filter, Library, Outcome
+from xmip_event import Filter, Library, Outcome, Refusal
 
-xmip = Library("xmip_core_operate.dll")
+xmip = Library.load("xmip_core_operate.dll")
+if isinstance(xmip, Refusal):
+    raise SystemExit(xmip.said)
 failures = Filter(outcomes=(Outcome.FAILURE,), scope="xmip:///CL1")
-with xmip.subscribe("my-program", "/var/log/my-program", failures) as subscription:
-    delivery = subscription.next(timeout_ms=1000)
-    for event in delivery.events if delivery else []:
-        print(event.type, event.scope)
+match xmip.subscribe("my-program", "/var/log/my-program", failures):
+    case Refusal(status=status, said=said):
+        print(status, said)
+    case subscription:
+        with subscription:
+            delivery = subscription.next(timeout_ms=1000)
+            for event in delivery.events if delivery else []:
+                print(event.type, event.scope)
 ```
 
 The directory is where the subscription is audited; an empty one lets the
