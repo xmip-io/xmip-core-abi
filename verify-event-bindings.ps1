@@ -39,6 +39,8 @@
     .EXAMPLE
     ./verify-event-bindings.ps1 -Language C, Python
 #>
+using namespace System.Collections.Generic
+
 [CmdletBinding()]
 param(
     [Parameter()]
@@ -49,8 +51,9 @@ param(
     [string[]] $Language = @('C', 'Cpp', 'Java', 'Python')
 )
 
-Set-StrictMode -Version Latest
+Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
 
 $script:XmipCompilerEnvironment = $null
 
@@ -67,6 +70,7 @@ function Find-XmipRuntimeLibrary {
     }
     return ''
 }
+
 function Get-XmipCompilerEnvironment {
     <#
         .SYNOPSIS
@@ -87,18 +91,22 @@ function Get-XmipCompilerEnvironment {
     if ($null -ne $script:XmipCompilerEnvironment) {
         return $script:XmipCompilerEnvironment
     }
+    # No installation and a failed VsDevCmd are answers: the tools are absent.
+    $PSNativeCommandUseErrorActionPreference = $false
     $script:XmipCompilerEnvironment = @{}
-    [string] $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio' 'Installer'
+    [string] $installer =
+    Join-Path -Path ${env:ProgramFiles(x86)} -ChildPath 'Microsoft Visual Studio', 'Installer'
     [bool] $arm = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64'
-    [string] $arch = if ($arm) { 'arm64' } else { 'amd64' }
+    [string] $arch = $arm ? 'arm64' : 'amd64'
     [string[]] $find = @('-latest', '-products', '*', '-property', 'installationPath', '-requires',
-        "Microsoft.VisualStudio.Component.VC.Tools.$(if ($arm) { 'ARM64' } else { 'x86.x64' })")
+        "Microsoft.VisualStudio.Component.VC.Tools.$($arm ? 'ARM64' : 'x86.x64')")
     [string] $install = ''
-    if (Test-Path -LiteralPath (Join-Path $installer 'vswhere.exe')) {
-        $install = & (Join-Path $installer 'vswhere.exe') @find
+    if (Test-Path -LiteralPath (Join-Path -Path $installer -ChildPath 'vswhere.exe')) {
+        $install = & (Join-Path -Path $installer -ChildPath 'vswhere.exe') @find
     }
     if ($install) {
-        [string] $devcmd = "`"$(Join-Path $install 'Common7' 'Tools' 'VsDevCmd.bat')`" -no_logo"
+        [string] $devcmd =
+        "`"$(Join-Path -Path $install -ChildPath 'Common7', 'Tools', 'VsDevCmd.bat')`" -no_logo"
         [string] $setup = "$devcmd -arch=$arch -host_arch=$arch >nul && set"
         foreach ($line in (& cmd.exe /d /c "set `"PATH=$installer;%PATH%`" && $setup")) {
             if ($LASTEXITCODE -eq 0 -and $line -match '^([^=]+)=(.*)$') {
@@ -141,20 +149,22 @@ function Invoke-XmipCompiler {
         [string[]] $Include = @()
     )
 
+    # The compiler's exit code is the verdict the caller reads.
+    $PSNativeCommandUseErrorActionPreference = $false
     [bool] $c = $Name -eq 'C'
-    [string] $output = Join-Path $Directory ([System.IO.Path]::GetFileNameWithoutExtension($Source))
-    [string] $option = if ($IsWindows) { '/I' } else { '-I' }
+    [string] $output = Join-Path -Path $Directory -ChildPath (Split-Path -Path $Source -LeafBase)
+    [string] $option = $IsWindows ? '/I' : '-I'
     [string[]] $paths = @('include') + $Include | ForEach-Object { $option, $_ }
     if (-not $IsWindows) {
         [string[]] $flags = @('-O2', '-Wall', '-Wextra', '-Werror', '-pthread')
-        [string] $standard = if ($c) { '-std=c2x' } else { '-std=c++23' }
-        [string] $compiler = if ($c) { 'cc' } else { 'c++' }
+        [string] $standard = $c ? '-std=c2x' : '-std=c++23'
+        [string] $compiler = $c ? 'cc' : 'c++'
         & $compiler $standard @flags @paths $Source '-o' $output
         return
     }
     [string[]] $flags = @('/nologo', '/O2', '/W4', '/WX', '/external:anglebrackets',
         '/external:W0', '/D_CRT_SECURE_NO_WARNINGS')
-    $flags += if ($c) { '/std:clatest' } else { '/std:c++23', '/EHsc' }
+    [string[]] $dialect = $c ? @('/std:clatest') : @('/std:c++23', '/EHsc')
     [hashtable] $environment = Get-XmipCompilerEnvironment
     [hashtable] $saved = @{}
     foreach ($key in $environment.Keys) {
@@ -162,7 +172,7 @@ function Invoke-XmipCompiler {
         [Environment]::SetEnvironmentVariable($key, $environment[$key])
     }
     try {
-        & cl.exe @flags @paths $Source "/Fo$output.obj" "/Fe$output.exe"
+        & cl.exe @flags @dialect @paths $Source "/Fo$output.obj" "/Fe$output.exe"
     }
     finally {
         foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
@@ -186,9 +196,11 @@ function Get-XmipBindingAbsence {
         [string] $Javac
     )
 
+    # A tool's version and exit code are the answer read here, never a failure.
+    $PSNativeCommandUseErrorActionPreference = $false
     switch ($Name) {
         { $_ -in 'C', 'Cpp' } {
-            [string] $compiler = if ($Name -eq 'C') { 'cc' } else { 'c++' }
+            [string] $compiler = ($Name -eq 'C') ? 'cc' : 'c++'
             if ($IsWindows -and (Get-XmipCompilerEnvironment).Count -eq 0) {
                 return 'the MSVC build tools not installed (prerequisite.toml, linker)'
             }
@@ -197,7 +209,7 @@ function Get-XmipBindingAbsence {
             }
         }
         'Java' {
-            if (-not (Get-Command -Name $Javac -ErrorAction SilentlyContinue)) {
+            if (-not (Get-Command -Name $Javac -ErrorAction Ignore)) {
                 return 'Java not installed'
             }
             [string] $said = "$(& $Javac -version 2>&1)"
@@ -206,10 +218,10 @@ function Get-XmipBindingAbsence {
             }
         }
         'Python' {
-            if (-not (Get-Command -Name 'python' -ErrorAction SilentlyContinue)) {
+            if (-not (Get-Command -Name 'python' -ErrorAction Ignore)) {
                 return 'Python not installed'
             }
-            & python -c 'import sys; sys.exit(sys.version_info < (3, 15))' 2>&1 | Out-Null
+            $null = & python -c 'import sys; sys.exit(sys.version_info < (3, 15))' 2>&1
             if ($LASTEXITCODE -ne 0) {
                 return "Python 3.15 not installed ($(& python --version 2>&1) found)"
             }
@@ -232,28 +244,31 @@ function Invoke-XmipBindingTest {
         [scriptblock] $Run
     )
 
-    Write-Host "== $Name"
-    & $Build 2>&1 | ForEach-Object { Write-Host $_ }
+    # Each build's and run's exit code is the verdict, read here; the blocks
+    # run in this scope's children and see the same preference.
+    $PSNativeCommandUseErrorActionPreference = $false
+    Write-Host -Object "== $Name"
+    & $Build 2>&1 | ForEach-Object { Write-Host -Object $_ }
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "FAILED. $Name did not build."
+        Write-Host -Object "FAILED. $Name did not build."
         return $false
     }
     # A fresh, empty folder for this binding's audit records.
     [string] $audit = (New-TemporaryDirectory).FullName
     try {
         [System.Diagnostics.Stopwatch] $clock = [System.Diagnostics.Stopwatch]::StartNew()
-        & $Run $audit | ForEach-Object { Write-Host $_ }
+        & $Run $audit | ForEach-Object { Write-Host -Object $_ }
         [int] $code = $LASTEXITCODE
-        Write-Host "   ($Name ran in $($clock.ElapsedMilliseconds) ms)"
+        Write-Host -Object "   ($Name ran in $($clock.ElapsedMilliseconds) ms)"
     }
     finally {
-        Remove-Item -LiteralPath $audit -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $audit -Recurse -Force -ErrorAction Ignore
     }
     if ($code -ne 0) {
-        Write-Host "FAILED. $Name exited $code."
+        Write-Host -Object "FAILED. $Name exited $code."
         return $false
     }
-    Write-Host "OK. $Name"
+    Write-Host -Object "OK. $Name"
     return $true
 }
 
@@ -261,27 +276,24 @@ if ([string]::IsNullOrWhiteSpace($Library)) {
     $Library = Find-XmipRuntimeLibrary
 }
 if ([string]::IsNullOrWhiteSpace($Library) -or -not (Test-Path -LiteralPath $Library)) {
-    Write-Host 'FAILED. No runtime library; set XMIP_RUNTIME_LIBRARY or pass -Library.'
+    Write-Host -Object 'FAILED. No runtime library; set XMIP_RUNTIME_LIBRARY or pass -Library.'
     exit 2
 }
 $Library = (Resolve-Path -LiteralPath $Library).Path
-Write-Host "   runtime library: $Library"
+Write-Host -Object "   runtime library: $Library"
 
 Set-Location -LiteralPath $PSScriptRoot
-[string] $include = Join-Path $PSScriptRoot 'include'
-[string] $build = Join-Path $PSScriptRoot 'build'
-[string] $exe = ''
-if ($IsWindows) {
-    $exe = '.exe'
-}
-[string[]] $failed = @()
+[string] $include = Join-Path -Path $PSScriptRoot -ChildPath 'include'
+[string] $build = Join-Path -Path $PSScriptRoot -ChildPath 'build'
+[string] $exe = $IsWindows ? '.exe' : ''
+[List[string]] $failed = [List[string]]::new()
 
 [string] $bin = ''
 if ($env:JAVA_HOME -and (Test-Path -LiteralPath $env:JAVA_HOME)) {
-    $bin = Join-Path $env:JAVA_HOME 'bin'
+    $bin = Join-Path -Path $env:JAVA_HOME -ChildPath 'bin'
 }
-[string] $javac = if ($bin) { Join-Path $bin 'javac' } else { 'javac' }
-[string] $java = if ($bin) { Join-Path $bin 'java' } else { 'java' }
+[string] $javac = $bin ? (Join-Path -Path $bin -ChildPath 'javac') : 'javac'
+[string] $java = $bin ? (Join-Path -Path $bin -ChildPath 'java') : 'java'
 
 # A binding whose tool is absent is said and left out; it fails nothing.
 [hashtable] $spoken = @{ C = 'C'; Cpp = 'C++'; Java = 'Java'; Python = 'Python' }
@@ -289,7 +301,7 @@ if ($env:JAVA_HOME -and (Test-Path -LiteralPath $env:JAVA_HOME)) {
     foreach ($name in $Language) {
         [string] $why = Get-XmipBindingAbsence -Name $name -Javac $javac
         if ($why) {
-            Write-Host "SKIPPED: $why; the $($spoken[$name]) Event binding is not verified"
+            Write-Host -Object "SKIPPED: $why; the $($spoken[$name]) Event binding is not verified"
             $name
         }
     }
@@ -297,9 +309,9 @@ if ($env:JAVA_HOME -and (Test-Path -LiteralPath $env:JAVA_HOME)) {
 [string[]] $present = @($Language | Where-Object { $_ -notin $absent })
 
 if ($present -contains 'C') {
-    [string] $out = Join-Path $build 'c'
+    [string] $out = Join-Path -Path $build -ChildPath 'c'
     [bool] $ok = Invoke-XmipBindingTest -Name 'C' -Build {
-        New-Item -ItemType Directory -Force -Path $out | Out-Null
+        $null = New-Item -ItemType Directory -Force -Path $out
         foreach ($program in 'xmip_event_test', 'xmip_event_example') {
             Invoke-XmipCompiler -Name C -Source "c/$program.c" -Directory $out -Include 'c'
             if ($LASTEXITCODE -ne 0) {
@@ -308,45 +320,45 @@ if ($present -contains 'C') {
         }
     } -Run {
         param($audit)
-        & (Join-Path $out "xmip_event_example$exe") $Library $audit
+        & (Join-Path -Path $out -ChildPath "xmip_event_example$exe") $Library $audit
         if ($LASTEXITCODE -eq 0) {
-            & (Join-Path $out "xmip_event_test$exe") $Library $audit
+            & (Join-Path -Path $out -ChildPath "xmip_event_test$exe") $Library $audit
         }
     }
     if (-not $ok) {
-        $failed += 'C'
+        $failed.Add('C')
     }
 }
 
 if ($present -contains 'Cpp') {
-    [string] $out = Join-Path $build 'cpp'
+    [string] $out = Join-Path -Path $build -ChildPath 'cpp'
     [bool] $ok = Invoke-XmipBindingTest -Name 'Cpp' -Build {
-        New-Item -ItemType Directory -Force -Path $out | Out-Null
+        $null = New-Item -ItemType Directory -Force -Path $out
         Invoke-XmipCompiler -Name Cpp -Source 'cpp/xmip_event_test.cpp' -Directory $out
     } -Run {
         param($audit)
-        & (Join-Path $out "xmip_event_test$exe") $Library $audit
+        & (Join-Path -Path $out -ChildPath "xmip_event_test$exe") $Library $audit
     }
     if (-not $ok) {
-        $failed += 'Cpp'
+        $failed.Add('Cpp')
     }
 }
 
 if ($present -contains 'Java') {
-    [string] $out = Join-Path $build 'java'
+    [string] $out = Join-Path -Path $build -ChildPath 'java'
     [bool] $ok = Invoke-XmipBindingTest -Name 'Java' -Build {
-        Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
-        [string[]] $sources = (Get-ChildItem -Path java -Recurse -Filter '*.java').FullName
+        Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction Ignore
+        [string[]] $sources = @(Get-ChildItem -LiteralPath java -Recurse -Filter '*.java' |
+                ForEach-Object -MemberName FullName)
         # Every restricted method is the binding's purpose, and the run grants
         # it by --enable-native-access, so that one lint is off.
         & $javac --release 27 '-Xlint:all,-restricted' -Werror -d $out @sources
     } -Run {
         param($audit)
-        & $java --enable-native-access=ALL-UNNAMED -cp $out `
-            se.xmip.event.EventBindingTest $Library $audit $include
+        & $java --enable-native-access=ALL-UNNAMED -cp $out se.xmip.event.EventBindingTest $Library $audit $include
     }
     if (-not $ok) {
-        $failed += 'Java'
+        $failed.Add('Java')
     }
 }
 
@@ -358,7 +370,7 @@ if ($present -contains 'Python') {
         $env:XMIP_RUNTIME_LIBRARY = $Library
         $env:XMIP_EVENT_AUDIT_DIRECTORY = $audit
         $env:PYTHONDONTWRITEBYTECODE = '1'
-        Push-Location -LiteralPath (Join-Path $PSScriptRoot 'python')
+        Push-Location -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath 'python')
         try {
             & python -m unittest -v test_xmip_event 2>&1
         }
@@ -367,17 +379,17 @@ if ($present -contains 'Python') {
         }
     }
     if (-not $ok) {
-        $failed += 'Python'
+        $failed.Add('Python')
     }
 }
 
 if ($failed.Count -gt 0) {
-    Write-Host "FAILED. $($failed -join ', ')"
+    Write-Host -Object "FAILED. $($failed -join ', ')"
     exit 1
 }
 if ($present.Count -eq 0) {
-    Write-Host 'OK. No binding verified here: every tool is absent, as said above.'
+    Write-Host -Object 'OK. No binding verified here: every tool is absent, as said above.'
     exit 0
 }
-Write-Host "OK. $($present -join ', ')"
+Write-Host -Object "OK. $($present -join ', ')"
 exit 0
