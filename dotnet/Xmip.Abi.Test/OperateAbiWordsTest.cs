@@ -36,28 +36,28 @@ public sealed class OperateAbiWordsTest
     }
 
     [Theory]
-    [InlineData("XMIP_PHRASE_NOTHING_RECORDED", OperateAbi.Phrase.NothingRecorded)]
-    [InlineData("XMIP_PHRASE_NO_AUDIT_DIRECTORY", OperateAbi.Phrase.NoAuditDirectory)]
-    [InlineData("XMIP_PHRASE_NO_WORK_PROCESS", OperateAbi.Phrase.NoWorkProcess)]
-    [InlineData("XMIP_ACTED_TAKEN", OperateAbi.Outcome.Taken)]
-    [InlineData("XMIP_ACTED_ASKED", OperateAbi.Outcome.Asked)]
-    [InlineData("XMIP_ACTED_REFUSED", OperateAbi.Outcome.Refused)]
-    [InlineData("XMIP_SENTENCE_NOTHING_AT", OperateAbi.Sentence.NothingAt)]
-    [InlineData("XMIP_SENTENCE_NOTHING_BENEATH", OperateAbi.Sentence.NothingBeneath)]
-    [InlineData("XMIP_SENTENCE_NOTHING_MEASURED", OperateAbi.Sentence.NothingMeasured)]
-    [InlineData("XMIP_TEXT_VALUE", OperateAbi.Text.Value)]
-    [InlineData("XMIP_TEXT_TO_THE_SECOND", OperateAbi.Text.ToTheSecond)]
-    [InlineData("XMIP_LIST_SUBSCRIPTIONS", OperateAbi.List.Subscriptions)]
-    [InlineData("XMIP_LIST_EVENT_SUBSCRIPTIONS", OperateAbi.List.EventSubscriptions)]
-    [InlineData("XMIP_LIST_DEAD_MESSAGES", OperateAbi.List.DeadMessages)]
-    [InlineData("XMIP_LIST_INSTANCES", OperateAbi.List.Instances)]
-    [InlineData("XMIP_LIST_WORD_SUBSCRIPTION_SCOPE", OperateAbi.ListWord.SubscriptionScope)]
-    [InlineData("XMIP_LIST_WORD_DEAD_MESSAGE_SCOPE", OperateAbi.ListWord.DeadMessageScope)]
-    [InlineData("XMIP_LIST_WORD_EVENT_WHO", OperateAbi.ListWord.EventWho)]
-    [InlineData("XMIP_LIST_WORD_UNHEARD_LINE", OperateAbi.ListWord.UnheardLine)]
-    public void SaysEachNumberAsTheHeaderDoes(string define, int number)
+    [InlineData("XMIP_PHRASE_NOTHING_RECORDED", Phrase.NothingRecorded)]
+    [InlineData("XMIP_PHRASE_NO_AUDIT_DIRECTORY", Phrase.NoAuditDirectory)]
+    [InlineData("XMIP_PHRASE_NO_WORK_PROCESS", Phrase.NoWorkProcess)]
+    [InlineData("XMIP_ACTED_TAKEN", Acted.Taken)]
+    [InlineData("XMIP_ACTED_ASKED", Acted.Asked)]
+    [InlineData("XMIP_ACTED_REFUSED", Acted.Refused)]
+    [InlineData("XMIP_SENTENCE_NOTHING_AT", Sentence.NothingAt)]
+    [InlineData("XMIP_SENTENCE_NOTHING_BENEATH", Sentence.NothingBeneath)]
+    [InlineData("XMIP_SENTENCE_NOTHING_MEASURED", Sentence.NothingMeasured)]
+    [InlineData("XMIP_TEXT_VALUE", TextForm.Value)]
+    [InlineData("XMIP_TEXT_TO_THE_SECOND", TextForm.ToTheSecond)]
+    [InlineData("XMIP_LIST_SUBSCRIPTIONS", NounList.Subscriptions)]
+    [InlineData("XMIP_LIST_EVENT_SUBSCRIPTIONS", NounList.EventSubscriptions)]
+    [InlineData("XMIP_LIST_DEAD_MESSAGES", NounList.DeadMessages)]
+    [InlineData("XMIP_LIST_INSTANCES", NounList.Instances)]
+    [InlineData("XMIP_LIST_WORD_SUBSCRIPTION_SCOPE", ListWord.SubscriptionScope)]
+    [InlineData("XMIP_LIST_WORD_DEAD_MESSAGE_SCOPE", ListWord.DeadMessageScope)]
+    [InlineData("XMIP_LIST_WORD_EVENT_WHO", ListWord.EventWho)]
+    [InlineData("XMIP_LIST_WORD_UNHEARD_LINE", ListWord.UnheardLine)]
+    public void SaysEachNumberAsTheHeaderDoes(string define, Enum number)
     {
-        Assert.Equal($"{number}", Header.Define("xmip_operate.h", define));
+        Assert.Equal(Header.Define("xmip_operate.h", define), $"{number:D}");
     }
 
     [Fact]

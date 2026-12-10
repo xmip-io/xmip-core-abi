@@ -9,12 +9,20 @@ namespace Xmip.Module;
 /// </summary>
 internal sealed class ContentStream : Stream
 {
+    /// <summary>What the node reads as the unit's last error when its reader
+    /// failed.</summary>
+    internal const string Unread = "the node's content could not be read";
+
     private XmipReader* _reader;
 
     internal ContentStream(XmipReader* reader)
     {
         _reader = reader;
     }
+
+    /// <summary>The node's status where its reader failed, its first: what
+    /// the node is answered when the unit's call ends in the throw.</summary>
+    internal XmipStatus? Failure { get; private set; }
 
     /// <inheritdoc/>
     public override bool CanRead => true;
@@ -46,10 +54,7 @@ internal sealed class ContentStream : Stream
     {
         XmipReader* reader = _reader;
 
-        if (reader is null)
-        {
-            throw new ObjectDisposedException(nameof(ContentStream));
-        }
+        ObjectDisposedException.ThrowIf(reader is null, this);
 
         if (buffer.IsEmpty)
         {
@@ -66,9 +71,16 @@ internal sealed class ContentStream : Stream
             }
         }
 
-        return read >= 0
-            ? checked((int)read)
-            : throw new BoundaryException((int)read, "the node's content could not be read");
+        if (read >= 0)
+        {
+            return checked((int)read);
+        }
+
+        // A stream that cannot read throws, as every Stream does; the node's
+        // own status is kept, and the node is answered it.
+        Failure ??= (XmipStatus)read;
+
+        throw new IOException(Unread);
     }
 
     /// <inheritdoc/>

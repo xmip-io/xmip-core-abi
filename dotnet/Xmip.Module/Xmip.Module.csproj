@@ -21,10 +21,6 @@
 
     <!-- The module side of a C ABI: the table, the reader and the sink. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- As Xmip.Abi: C# 15's updated memory safety rules, a preview. -->
-    <LangVersion>preview</LangVersion>
-    <Features>$(Features);updated-memory-safety-rules</Features>
-    <NoWarn>$(NoWarn);IDE0380</NoWarn>
     <!-- Compiled ahead of time into every module that references it. -->
     <IsAotCompatible>true</IsAotCompatible>
 
@@ -32,7 +28,9 @@
     <Version>$(XmipPackageVersion)</Version>
     <Authors>Xmip</Authors>
     <Company>Xmip</Company>
-    <Description>Write a Xmip Module's units in C# and publish them with NativeAOT as a native library a Xmip node opens through the C ABI, as it opens a Rust module.</Description>
+    <Description>Write a Xmip Module's units in C# and publish them</Description>
+    <Description>$(Description) with NativeAOT as a native library a Xmip node</Description>
+    <Description>$(Description) opens through the C ABI, as it opens a Rust module.</Description>
     <PackageTags>xmip;integration;messaging;module;nativeaot</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/xmip-io/Xmip</PackageProjectUrl>
@@ -76,7 +74,8 @@
     </MSBuild>
     <ItemGroup>
       <_XmipEntryWriterFile Include="%(_XmipEntryWriter.RootDir)%(_XmipEntryWriter.Directory)*.dll;%(_XmipEntryWriter.RootDir)%(_XmipEntryWriter.Directory)*.runtimeconfig.json;%(_XmipEntryWriter.RootDir)%(_XmipEntryWriter.Directory)*.deps.json" />
-      <TfmSpecificPackageFile Include="@(_XmipEntryWriterFile)" PackagePath="tools/$(TargetFramework)/%(Filename)%(Extension)" />
+      <TfmSpecificPackageFile Include="@(_XmipEntryWriterFile)"
+                              PackagePath="tools/$(TargetFramework)/%(Filename)%(Extension)" />
     </ItemGroup>
   </Target>
 

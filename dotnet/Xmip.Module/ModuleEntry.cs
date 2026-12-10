@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Xmip.Abi.Operate;
 
 namespace Xmip.Module;
 
@@ -34,6 +35,9 @@ public static class ModuleEntry
     public static string Of(Unit unit, string module, string version, string library)
     {
         ArgumentNullException.ThrowIfNull(unit);
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(library);
 
         StringBuilder entry = new();
 
@@ -104,7 +108,7 @@ public static class ModuleEntry
         return kind switch
         {
             SettingKind.Text => "text",
-            SettingKind.Integer => "integer",
+            SettingKind.WholeNumber => "integer",
             SettingKind.Boolean => "boolean",
             SettingKind.Duration => "duration",
             SettingKind.Address => "address",
@@ -115,7 +119,7 @@ public static class ModuleEntry
         };
     }
 
-    private static string Written(object value)
+    private static string Written(SettingDefault value)
     {
         return value switch
         {
@@ -123,9 +127,7 @@ public static class ModuleEntry
             long integer => integer.ToString(CultureInfo.InvariantCulture),
             int integer => integer.ToString(CultureInfo.InvariantCulture),
             string text => Quoted(text),
-            _ => throw new ArgumentException(
-                $"a default is text, a whole number or a boolean, not {value.GetType().Name}",
-                nameof(value)),
+            null => throw UnionDefault.Of<SettingDefault>(),
         };
     }
 

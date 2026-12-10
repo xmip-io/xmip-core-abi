@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Xmip.Module;
 
@@ -12,6 +13,13 @@ public sealed class OrderNumber : PromoteUnit
 {
     /// <summary>The context property the number is promoted into.</summary>
     public const string Property = "OrderNumber";
+
+    // A Message comes from outside the node: a member given twice is refused,
+    // so no two readers can disagree over what the order said.
+    private static readonly JsonDocumentOptions s_strict = new()
+    {
+        AllowDuplicateProperties = false,
+    };
 
     /// <inheritdoc/>
     public override string Name => "OrderNumber";
@@ -32,30 +40,50 @@ public sealed class OrderNumber : PromoteUnit
 
         string member = settings.Text("member");
 
+        // Once per step, when it opens: a step's settings are refused by a throw.
         return member.Length == 0
             ? throw new RefusedException("the step's member is empty")
             : new Reading(member);
     }
 
-    /// <summary>The order's number in <paramref name="content"/>, a JSON
-    /// object, under <paramref name="member"/>; none where it has no such
-    /// member.</summary>
-    /// <exception cref="RefusedException">The content is not JSON.</exception>
-    public static string? Read(Stream content, string member)
+    /// <summary>
+    /// Read the order's number in <paramref name="content"/>, a JSON object,
+    /// under <paramref name="member"/>: none where it has no such member.
+    /// </summary>
+    /// <returns>Whether the content is one JSON value, each member given
+    /// once; where it is not, <paramref name="refusal"/> says why.</returns>
+    public static bool TryRead(
+        Stream content,
+        string member,
+        out string? number,
+        [NotNullWhen(false)] out string? refusal)
     {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(member);
+
+        number = null;
+        refusal = null;
+
         try
         {
-            using JsonDocument order = JsonDocument.Parse(content);
+            using JsonDocument order = JsonDocument.Parse(content, s_strict);
 
-            return order.RootElement.ValueKind == JsonValueKind.Object
-                && order.RootElement.TryGetProperty(member, out JsonElement number)
-                && number.ValueKind == JsonValueKind.String
-                    ? number.GetString()
-                    : null;
+            if (order.RootElement.ValueKind == JsonValueKind.Object
+                && order.RootElement.TryGetProperty(member, out JsonElement found)
+                && found.ValueKind == JsonValueKind.String)
+            {
+                number = found.GetString();
+            }
+
+            return true;
         }
-        catch (JsonException malformed)
+        catch (JsonException)
         {
-            throw new RefusedException("the content is not JSON", malformed);
+            // .NET's JSON reader has no form that answers malformed text
+            // without throwing; the throw stops here, a refusal from now on.
+            refusal = "the content is not JSON, or gives a member twice";
+
+            return false;
         }
     }
 
@@ -65,7 +93,12 @@ public sealed class OrderNumber : PromoteUnit
     {
         public override void Promote(Stream content, Promoted promoted)
         {
-            if (Read(content, member) is { } number)
+            if (!TryRead(content, member, out string? number, out string? refusal))
+            {
+                // A refusal is a result: the node is answered it, nothing thrown.
+                promoted.Refuse(refusal);
+            }
+            else if (number is not null)
             {
                 promoted.Text(Property, number);
             }

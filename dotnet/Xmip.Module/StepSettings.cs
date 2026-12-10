@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Text;
 using System.Text.Json;
 
 namespace Xmip.Module;
@@ -27,20 +29,43 @@ public sealed class StepSettings
     /// <exception cref="RefusedException">The JSON is not one object.</exception>
     public static StepSettings Read(string stage, string json)
     {
+        ArgumentNullException.ThrowIfNull(json);
+
+        byte[] utf8 = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(json.Length));
+
         try
         {
-            using JsonDocument document = JsonDocument.Parse(json.Length == 0 ? "{}" : json);
+            return Read(stage, utf8.AsSpan(0, Encoding.UTF8.GetBytes(json, utf8)));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(utf8);
+        }
+    }
 
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
+    /// <summary>The settings the UTF-8 <paramref name="json"/> holds, at
+    /// <paramref name="stage"/>, read where they lie: the node's lent bytes,
+    /// copied once into the settings kept.</summary>
+    /// <exception cref="RefusedException">The JSON is not one object.</exception>
+    internal static StepSettings Read(string stage, ReadOnlySpan<byte> json)
+    {
+        Utf8JsonReader reader = new(json.IsEmpty ? "{}"u8 : json);
+
+        try
+        {
+            JsonElement root = JsonElement.ParseValue(ref reader);
+
+            // One object and nothing after it, as a whole JSON text is.
+            if (reader.Read() || root.ValueKind != JsonValueKind.Object)
             {
                 throw new RefusedException("a step's settings are one JSON object");
             }
 
             Dictionary<string, JsonElement> given = [with(StringComparer.Ordinal)];
 
-            foreach (JsonProperty property in document.RootElement.EnumerateObject())
+            foreach (JsonProperty property in root.EnumerateObject())
             {
-                given[property.Name] = property.Value.Clone();
+                given[property.Name] = property.Value;
             }
 
             return new StepSettings(stage, given);
@@ -67,15 +92,15 @@ public sealed class StepSettings
         return value.GetString() ?? string.Empty;
     }
 
-    /// <summary>An integer setting.</summary>
+    /// <summary>A whole-number setting, <c>integer</c>.</summary>
     /// <exception cref="RefusedException">The step does not give it as a
     /// whole number.</exception>
-    public long Integer(string name)
+    public long WholeNumber(string name)
     {
         JsonElement value = Given(name, JsonValueKind.Number, "a number");
 
-        return value.TryGetInt64(out long integer)
-            ? integer
+        return value.TryGetInt64(out long whole)
+            ? whole
             : throw new RefusedException($"the setting '{name}' is not a whole number");
     }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -11,7 +12,7 @@ namespace Xmip.Abi.Module;
 /// <remarks>
 /// Shared by both boundaries. ADR-0027 clause 1: a string means the same thing
 /// to a module author and to an operator surface, or it means nothing to
-/// either. To hand a .NET string across a call, see <see cref="Pin"/>.
+/// either. .NET text crosses into one through <see cref="XmipStrMarshaller"/>.
 /// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct XmipStr
@@ -29,8 +30,16 @@ public readonly struct XmipStr
     /// for as long as the borrow is read.</summary>
     /// <param name="data">The first byte; <c>ptr</c> in the header.</param>
     /// <param name="len">The length in bytes.</param>
+    [SuppressMessage(
+        "Style",
+        "IDE0290:Use primary constructor",
+        Justification = "A primary constructor cannot be unsafe, and unsafe is this " +
+            "constructor's promise: under C# 15's memory safety rules its caller vouches " +
+            "for the bytes in an unsafe block.")]
     public unsafe XmipStr(byte* data, nuint len)
     {
+        // The pointer is unsafe to touch even here: the member's unsafe is
+        // the caller's promise, not a context for its body.
         unsafe
         {
             Data = data;
@@ -40,26 +49,32 @@ public readonly struct XmipStr
     }
 
     /// <summary>
-    /// Copies out of the borrow. The pointer stops being valid when the call
-    /// that produced it returns, so nothing may hold onto it. Unsafe: the
-    /// caller promises the call has not returned.
+    /// The bytes borrowed, read where they lie. The pointer stops being valid
+    /// when the call that produced it returns, so nothing may hold onto the
+    /// span. Unsafe: the caller promises the call has not returned.
+    /// </summary>
+    public unsafe ReadOnlySpan<byte> Bytes
+    {
+        get
+        {
+            unsafe
+            {
+                return Data is null || Len == 0
+                    ? []
+                    : new ReadOnlySpan<byte>(Data, checked((int)Len));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Copies out of the borrow. Unsafe: the caller promises the call that
+    /// produced it has not returned.
     /// </summary>
     public unsafe string Read()
     {
         unsafe
         {
-            return Data is null || Len == 0
-                ? string.Empty
-                : Encoding.UTF8.GetString(Data, checked((int)Len));
+            return Encoding.UTF8.GetString(Bytes);
         }
-    }
-
-    /// <summary>
-    /// Pins a .NET string as UTF-8 for the duration of one call. Dispose it
-    /// when the call returns; native code may not keep the pointer.
-    /// </summary>
-    public static PinnedStr Pin(string text)
-    {
-        return new PinnedStr(text);
     }
 }

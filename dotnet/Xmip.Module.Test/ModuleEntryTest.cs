@@ -56,7 +56,7 @@ public sealed class ModuleEntryTest
 
         Assert.Equal("receive", settings.Stage);
         Assert.Equal("number", settings.Text("member"));
-        Assert.Equal(3, settings.Integer("lines"));
+        Assert.Equal(3, settings.WholeNumber("lines"));
         Assert.True(settings.Boolean("strict"));
         Assert.Equal([new("o", "urn:o")], settings.Table("namespaces"));
         Assert.False(settings.Has("absent"));
@@ -65,8 +65,10 @@ public sealed class ModuleEntryTest
             Assert.Throws<RefusedException>(() => settings.Text("lines")).Message);
         Assert.Equal(
             "the step gives no setting 'absent'",
-            Assert.Throws<RefusedException>(() => settings.Integer("absent")).Message);
+            Assert.Throws<RefusedException>(() => settings.WholeNumber("absent")).Message);
         Assert.Throws<RefusedException>(() => StepSettings.Read("receive", "[1]"));
         Assert.Throws<RefusedException>(() => StepSettings.Read("receive", "{"));
+        Assert.Throws<RefusedException>(() => StepSettings.Read("receive", "{} {}"));
+        Assert.Equal("send", StepSettings.Read("send", string.Empty).Stage);
     }
 }

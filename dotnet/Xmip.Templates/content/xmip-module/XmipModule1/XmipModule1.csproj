@@ -13,7 +13,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Every analysis rule at its All mode, the CA rules and the style
+         rules both: either line alone leaves the other half at its
+         defaults. The style rules fail the build too, not only the editor. -->
+    <AnalysisLevel>latest-all</AnalysisLevel>
+    <AnalysisModeStyle>All</AnalysisModeStyle>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Unneeded usings (IDE0005) are found at build only with it. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- What a configuration pins of the module. -->
     <Version>0.1.0</Version>

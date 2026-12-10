@@ -1,11 +1,12 @@
 namespace Xmip.Module;
 
 /// <summary>
-/// What a unit throws to refuse, in words: a step's settings when it opens
-/// (answered <c>XMIP_E_CONTRACT</c>), a Message's content when it is called
-/// (answered <c>XMIP_E_MALFORMED</c>). The node reads the message as the
-/// unit's last error. Anything else a unit throws is a defect in it,
-/// answered <c>XMIP_E_INTERNAL</c>.
+/// What a unit throws to refuse a step's settings when it opens, in words,
+/// answered <c>XMIP_E_CONTRACT</c>: once per step, never per Message. The
+/// node reads the message as the unit's last error. A Message's content is
+/// refused through <see cref="Promoted.Refuse"/>, a result; anything a unit
+/// throws while it promotes is a defect in it, answered
+/// <c>XMIP_E_INTERNAL</c>.
 /// </summary>
 public sealed class RefusedException : Exception
 {

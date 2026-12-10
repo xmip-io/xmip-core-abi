@@ -14,10 +14,13 @@ namespace Xmip.Module;
 /// </summary>
 /// <remarks>
 /// Nothing unwinds across the boundary (specification section 6): every
-/// function answers what was thrown in it as a status, a refusal as the
-/// refusal it is, the node's own answer as that answer, anything else as
-/// the unit's defect, and a failure of this code itself as <c>PANIC</c>.
-/// Each is unsafe: its pointers are the node's, valid as the header says.
+/// function answers as a status what was thrown in it — a step's settings
+/// refused as the refusal it is, anything else as the unit's defect, and a
+/// failure of this code itself as <c>PANIC</c> — so each catches every
+/// exception (CA1031, answered per site). A Message refused is no exception:
+/// the unit says so through <see cref="Promoted.Refuse"/>, and the node's
+/// own refusal of a value comes back as a result. Each is unsafe: its
+/// pointers are the node's, valid as the header says.
 /// </remarks>
 internal static class Entrypoint
 {
@@ -60,11 +63,15 @@ internal static class Entrypoint
                     Promote = &Promote,
                 };
 
+#pragma warning disable CA2000 // The node owns the instance now, and lets it go through Destroy.
                 *handle = ModuleState.Of(unit, table).Handle(&LastError, &Destroy);
+#pragma warning restore CA2000
 
                 return Ok;
             }
+#pragma warning disable CA1031 // Nothing unwinds into the node: a failure here is its PANIC.
             catch (Exception)
+#pragma warning restore CA1031
             {
                 return (int)XmipStatus.Panic;
             }
@@ -96,7 +103,9 @@ internal static class Entrypoint
             {
                 return ModuleState.From(state).LastError;
             }
+#pragma warning disable CA1031 // Nothing unwinds into the node: no error to lend is the empty one.
             catch (Exception)
+#pragma warning restore CA1031
             {
                 return default;
             }
@@ -112,7 +121,9 @@ internal static class Entrypoint
             {
                 ModuleState.From(state).Dispose();
             }
+#pragma warning disable CA1031 // Nothing unwinds into the node, which is letting the instance go.
             catch (Exception)
+#pragma warning restore CA1031
             {
                 // Nothing is left to tell: the node is letting the instance go.
             }
@@ -135,10 +146,12 @@ internal static class Entrypoint
                     return (int)XmipStatus.Invalid;
                 }
 
-                StepSettings read = StepSettings.Read(stage.Read(), settings.Read());
+                // The settings are read where the node lent them, never
+                // decoded to text first.
+                StepSettings read = StepSettings.Read(stage.Read(), settings.Bytes);
                 Promotion promotion = module.Unit.Open(read);
 
-                *step = (void*)GCHandle.ToIntPtr(GCHandle.Alloc(promotion));
+                *step = (void*)GCHandle<Promotion>.ToIntPtr(new GCHandle<Promotion>(promotion));
 
                 return Ok;
             }
@@ -146,7 +159,9 @@ internal static class Entrypoint
             {
                 return Failed(module, XmipStatus.Contract, refused.Message);
             }
+#pragma warning disable CA1031 // Nothing unwinds into the node: the unit's defect is INTERNAL.
             catch (Exception defect)
+#pragma warning restore CA1031
             {
                 return Failed(module, XmipStatus.Internal, defect.Message);
             }
@@ -160,12 +175,14 @@ internal static class Entrypoint
         {
             try
             {
-                GCHandle held = GCHandle.FromIntPtr((nint)step);
+                // Freed however the step's own disposal ends.
+                using GCHandle<Promotion> held = GCHandle<Promotion>.FromIntPtr((nint)step);
 
                 (held.Target as IDisposable)?.Dispose();
-                held.Free();
             }
+#pragma warning disable CA1031 // Nothing unwinds into the node, which is letting the step go.
             catch (Exception)
+#pragma warning restore CA1031
             {
                 // A step that will not let go is let go of all the same.
             }
@@ -192,34 +209,53 @@ internal static class Entrypoint
                     return (int)XmipStatus.Invalid;
                 }
 
-                Promotion promotion = (Promotion)GCHandle.FromIntPtr((nint)step).Target!;
-                Promoted promoted = new(sink);
+                Promotion promotion = GCHandle<Promotion>.FromIntPtr((nint)step).Target;
 
-                try
-                {
-                    using ContentStream stream = new(content);
-                    promotion.Promote(stream, promoted);
-                }
-                finally
-                {
-                    promoted.Close();
-                }
-
-                return Ok;
+                return Promoting(module, promotion, content, sink);
             }
-            catch (BoundaryException answered)
-            {
-                return Failed(module, (XmipStatus)answered.Status, answered.Message);
-            }
-            catch (RefusedException refused)
-            {
-                return Failed(module, XmipStatus.Malformed, refused.Message);
-            }
+#pragma warning disable CA1031 // Nothing unwinds into the node: a failure here is INTERNAL.
             catch (Exception defect)
+#pragma warning restore CA1031
             {
                 return Failed(module, XmipStatus.Internal, defect.Message);
             }
         }
+    }
+
+    // One Message through the step. The first answer stands: a refusal the
+    // unit or the node made, then the node's reader failing under the unit,
+    // then anything else the unit threw, its defect.
+    private static int Promoting(
+        ModuleState module,
+        Promotion promotion,
+        XmipReader* content,
+        XmipPromotionSink* sink)
+    {
+        Promoted promoted = new(sink);
+        using ContentStream stream = new(content);
+
+        try
+        {
+            promotion.Promote(stream, promoted);
+        }
+#pragma warning disable CA1031 // Nothing unwinds into the node: what the unit threw is answered.
+        catch (Exception defect)
+#pragma warning restore CA1031
+        {
+            return promoted.TryGetRefusal(out XmipStatus refused, out string? why)
+                ? Failed(module, refused, why)
+                : stream.Failure is { } failure
+                    ? Failed(module, failure, ContentStream.Unread)
+                    : Failed(module, XmipStatus.Internal, defect.Message);
+        }
+        finally
+        {
+            promoted.Close();
+        }
+
+        return promoted.TryGetRefusal(out XmipStatus status, out string? said)
+            ? Failed(module, status, said)
+            : Ok;
     }
 
     private static int Failed(ModuleState? module, XmipStatus status, string why)
@@ -228,7 +264,9 @@ internal static class Entrypoint
         {
             module?.Fail(why);
         }
+#pragma warning disable CA1031 // Nothing unwinds into the node: a failure to record is PANIC.
         catch (Exception)
+#pragma warning restore CA1031
         {
             return (int)XmipStatus.Panic;
         }

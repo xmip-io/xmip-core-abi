@@ -61,7 +61,7 @@ public sealed class XmipStatusTest
         {
             bool expected = retryable.Contains(constant, StringComparer.Ordinal);
 
-            Assert.Equal(expected, ((XmipStatus)code).IsRetryable());
+            Assert.Equal(expected, ((XmipStatus)code).IsRetryable);
         }
     }
 
@@ -74,7 +74,7 @@ public sealed class XmipStatusTest
         {
             bool expected = terminal.Contains(constant, StringComparer.Ordinal);
 
-            Assert.Equal(expected, ((XmipStatus)code).IsTerminal());
+            Assert.Equal(expected, ((XmipStatus)code).IsTerminal);
         }
     }
 
@@ -86,7 +86,7 @@ public sealed class XmipStatusTest
         // down with it.
         XmipStatus status = (XmipStatus)4711;
 
-        Assert.False(status.IsRetryable());
-        Assert.False(status.IsTerminal());
+        Assert.False(status.IsRetryable);
+        Assert.False(status.IsTerminal);
     }
 }

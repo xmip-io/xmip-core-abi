@@ -17,23 +17,6 @@ public static partial class OperateAbi
     /// <summary>Where a module's types begin: 1 to 0x7FFF are Xmip's.</summary>
     public const ushort ModuleTypes = 0x8000;
 
-    /// <summary><c>XMIP_ACTION_KIND_*</c>, closed.</summary>
-    public static class ActionKind
-    {
-        /// <summary><c>XMIP_ACTION_KIND_ACT</c>: taken at the node that owns
-        /// the object.</summary>
-        public const int Act = 0;
-        /// <summary><c>XMIP_ACTION_KIND_CONFIGURE</c>: a change to
-        /// cluster.xmip.</summary>
-        public const int Configure = 1;
-        /// <summary><c>XMIP_ACTION_KIND_OUTSIDE</c>: done by the machine's
-        /// owner (ADR-0034).</summary>
-        public const int Outside = 2;
-        /// <summary><c>XMIP_ACTION_KIND_NOT_YET_AVAILABLE</c>: declared,
-        /// taken nowhere yet.</summary>
-        public const int NotYetAvailable = 3;
-    }
-
     /// <summary>The typed identifier of an action: its type's number in the
     /// high sixteen bits, the action's number on it in the low.</summary>
     public static uint ActionId(ushort type, ushort number)

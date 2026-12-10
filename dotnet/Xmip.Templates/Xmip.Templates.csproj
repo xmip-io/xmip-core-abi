@@ -25,7 +25,10 @@
     <Authors>Xmip</Authors>
     <Company>Xmip</Company>
     <Title>Xmip templates</Title>
-    <Description>dotnet new templates for Xmip: xmip-module, a Module with a Promote unit in C#, published with NativeAOT as a native library a Xmip node opens through the C ABI.</Description>
+    <Description>dotnet new templates for Xmip: xmip-module, a Module</Description>
+    <Description>$(Description) with a Promote unit in C#, published with NativeAOT</Description>
+    <Description>$(Description) as a native library a Xmip node opens</Description>
+    <Description>$(Description) through the C ABI.</Description>
     <PackageTags>xmip;integration;messaging;module;nativeaot;dotnet-new;templates</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/xmip-io/Xmip</PackageProjectUrl>
@@ -47,13 +50,15 @@
 
   <PropertyGroup>
     <_XmipModuleProject>content\xmip-module\XmipModule1\XmipModule1.csproj</_XmipModuleProject>
+    <_XmipNotTemplate>content\**\bin\**;content\**\obj\**</_XmipNotTemplate>
+    <_XmipNotTemplate>$(_XmipNotTemplate);content\**\packages.lock.json</_XmipNotTemplate>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- A restore in place, an editor's or a build's, inherits the estate's
          lock-file setting and leaves what it made: none of it is template. -->
     <Content Include="content\**\*"
-             Exclude="content\**\bin\**;content\**\obj\**;content\**\packages.lock.json;$(_XmipModuleProject)"
+             Exclude="$(_XmipNotTemplate);$(_XmipModuleProject)"
              PackagePath="content" />
     <None Include="README.md" Pack="true" PackagePath="\" />
     <!-- Apache-2.0's NOTICE travels with what carries the content. -->
@@ -68,9 +73,11 @@
       <_XmipVersioned>$(IntermediateOutputPath)XmipModule1.csproj</_XmipVersioned>
       <_XmipModuleText>$([MSBuild]::Escape($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\$(_XmipModuleProject)').Replace('XMIP_MODULE_VERSION', '$(Version)'))))</_XmipModuleText>
     </PropertyGroup>
-    <WriteLinesToFile File="$(_XmipVersioned)" Lines="$(_XmipModuleText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(_XmipVersioned)" Lines="$(_XmipModuleText)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
     <ItemGroup>
-      <TfmSpecificPackageFile Include="$(_XmipVersioned)" PackagePath="content/xmip-module/XmipModule1/XmipModule1.csproj" />
+      <TfmSpecificPackageFile Include="$(_XmipVersioned)"
+                              PackagePath="content/xmip-module/XmipModule1/XmipModule1.csproj" />
     </ItemGroup>
   </Target>
 

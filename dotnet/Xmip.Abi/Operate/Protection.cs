@@ -6,7 +6,11 @@ namespace Xmip.Abi.Operate;
 /// not be in functions, parameters is ok</i>. The values are the header's
 /// <c>XMIP_PROTECTION_*</c>.
 /// </summary>
+// CA1008: the header's XMIP_PROTECTION_* start at 1; the zero member comes
+// with the header's, so the binding keeps mirroring it.
+#pragma warning disable CA1008
 public enum Protection
+#pragma warning restore CA1008
 {
     /// <summary><c>XMIP_PROTECTION_TLS</c>: <c>xmip-core-library-tls</c>,
     /// the one built.</summary>

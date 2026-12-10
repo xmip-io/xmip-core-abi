@@ -10,9 +10,10 @@ namespace Xmip.Module;
 /// Derived through the capability's own class, <see cref="PromoteUnit"/>,
 /// which says what the unit can be called as and at which stages; the
 /// capabilities whose tables <c>xmip_module.h</c> does not declare yet have
-/// no class here (ADR-0075).
+/// no class here (ADR-0075). Those classes are this assembly's alone, so the
+/// hierarchy is closed.
 /// </remarks>
-public abstract class Unit
+public closed class Unit
 {
     /// <summary>Its name, as a step entry's <c>unit</c> names it. Never read
     /// for meaning: what the unit is called as is its capability.</summary>

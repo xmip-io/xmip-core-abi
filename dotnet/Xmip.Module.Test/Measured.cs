@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Xmip.Module.Test;
 
 /// <summary>A Promote unit for the tests: the content's length under the
@@ -21,7 +23,7 @@ internal sealed class Measured : PromoteUnit
             Choices = ["text", "bytes"],
             Optional = true,
         },
-        new("limit", SettingKind.Integer, "The most bytes read.")
+        new("limit", SettingKind.WholeNumber, "The most bytes read.")
         {
             Default = 4096L,
             Minimum = 1,
@@ -43,11 +45,15 @@ internal sealed class Measured : PromoteUnit
         {
             using MemoryStream read = new();
             content.CopyTo(read, 2);
-            string text = System.Text.Encoding.UTF8.GetString(read.ToArray());
+
+            // What was read, where it lies, with no copy of it made.
+            string text = Encoding.UTF8.GetString(read.GetBuffer().AsSpan(0, (int)read.Length));
 
             if (text == "refuse")
             {
-                throw new RefusedException("the content says refuse");
+                promoted.Refuse("the content says refuse");
+
+                return;
             }
 
             promoted.Number(property, read.Length);

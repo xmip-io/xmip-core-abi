@@ -26,27 +26,17 @@
     <!-- The whole point of this assembly is to cross a C ABI. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-    <!-- C# 15's updated memory safety rules, a preview (adopted until the
-         first Linear release): a pointer type is safe to name and pass; only
-         a dereference and a call through a function pointer need an unsafe
-         block, and a member whose safety rests on its caller is marked
-         unsafe, so its caller needs one too. -->
-    <LangVersion>preview</LangVersion>
-    <Features>$(Features);updated-memory-safety-rules</Features>
-    <!-- IDE0380 ("'unsafe' modifier is unnecessary") flags a member whose
-         body is all in unsafe blocks, where the modifier now says its caller
-         needs one; removing it drops that promise silently. Fixed in Roslyn
-         (dotnet/roslyn#85732, a1bbcb8: a <safety> element keeps the modifier),
-         not yet in SDK 11.0.100, whose analyzer still flags XmipStr.Read with
-         a <safety> element (2026-11-12). Once an SDK carries it, XmipStr.Read's
-         caller promise moves into <safety> and this line goes. -->
-    <NoWarn>$(NoWarn);IDE0380</NoWarn>
-
     <!-- Compiled ahead of time where it is carried: inside every C# module
          through Xmip.Module (ADR-0075), and in Xmip.Operations on an iPhone.
          A binding must not need anything the trimmer removes, and this asks
          the analyzers to say so. -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+
+  <!-- Its own analyzer rule. Added in the project file, which the SDK reads
+       before its targets turn these items into the compiler's list. -->
+  <ItemGroup>
+    <GlobalAnalyzerConfigFiles Include="interop.globalconfig" />
+  </ItemGroup>
 
 </Project>

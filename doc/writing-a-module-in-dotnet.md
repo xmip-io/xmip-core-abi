@@ -38,8 +38,14 @@ projects, with nuget.org after it.
 
 ```powershell
 dotnet new xmip-module --name Orders
-dotnet test Orders/Orders.slnx
+cd Orders
+dotnet test --solution Orders.slnx
 ```
+
+The test runs in the module's own folder: its `global.json` asks for
+SDK 11.0.101 or a later feature band and puts `dotnet test` on
+Microsoft.Testing.Platform, and the SDK reads a
+`global.json` from the folder it runs in, or one above it.
 
 `Orders/Orders` is the Module, `Orders/Orders.Test` its test. The unit is a
 class:
@@ -89,7 +95,7 @@ internal static class Exported
 ## 3. Publish it
 
 ```powershell
-dotnet publish Orders/Orders --runtime linux-x64
+dotnet publish Orders --runtime linux-x64
 ```
 
 for the platform the node runs on (`win-x64`, `linux-arm64`, `osx-arm64`
@@ -145,7 +151,7 @@ through its table (`ffi/loaded_promotion.rs`). The runtime's own proof does
 exactly that with the template's library:
 
 ```powershell
-$env:XMIP_PROMOTE_LIBRARY = (Resolve-Path -Path Orders/Orders/bin/Release/net11.0/linux-x64/publish/libOrders.so).Path
+$env:XMIP_PROMOTE_LIBRARY = (Resolve-Path -Path Orders/bin/Release/net11.0/linux-x64/publish/libOrders.so).Path
 cargo test --package xmip-core-runtime --features dynamic-loading loaded_promotion -- --ignored
 ```
 
