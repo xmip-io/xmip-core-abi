@@ -55,6 +55,9 @@ public static partial class OperateAbi
     /// <summary><c>XMIP_SCOPE_LIST_MATCHING</c>.</summary>
     public const uint ScopeListMatching = 3;
 
+    /// <summary><c>XMIP_SCOPE_LIST_CONFIGURED</c>.</summary>
+    public const uint ScopeListConfigured = 4;
+
     /// <summary><c>XMIP_SCOPE_RELATIVE_PARENT</c>.</summary>
     public const uint ScopeRelativeParent = 1;
 

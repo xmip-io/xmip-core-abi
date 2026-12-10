@@ -61,7 +61,7 @@ extern "C" {
 #endif
 
 /*
- * The file the host looks for. Naming is a platform convention, not an Xmip
+ * The file the host looks for. Naming is a platform convention, not a Xmip
  * decision, and the host applies it rather than the module author:
  *
  *     linux      libxmip_core_transport_http.so

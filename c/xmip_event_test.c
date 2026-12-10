@@ -98,7 +98,7 @@ static void an_event_published_here_crosses_whole(void)
     event.type = xmip_str("se.xmip.receive.failure");
     event.action = XMIP_ACTION_RECEIVE;
     event.outcome = XMIP_OUTCOME_FAILURE;
-    event.scope = xmip_str("xmip:///c-proven/node/n1/receive/orders");
+    event.scope = xmip_str("xmip:///c-proven/node/n1/ReceiveLocation/orders");
     event.artifact = xmip_str("orders");
     event.diagnostics = diagnostics;
     event.diagnostics_len = 2;

@@ -204,12 +204,12 @@ pub type UnheardFn = unsafe extern "C" fn(out: *mut u8, cap: usize, out_len: *mu
 pub type EventSubscriptionsFn =
     unsafe extern "C" fn(node: Scope, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
 
-/// `xmip_event_subscription_act_v1`: pause, resume or remove Event
-/// subscription `id` in this process's hub, by `who`; what came of it in
-/// `said`.
+/// `xmip_event_subscription_act_v1`: the Event subscription type's action
+/// `action` (section 30) - Pause, Resume or Remove - on Event subscription
+/// `id` in this process's hub, by `who`; what came of it in `said`.
 pub type EventSubscriptionActFn = unsafe extern "C" fn(
     id: u64,
-    act: Str,
+    action: u32,
     who: Str,
     said: *mut u8,
     said_cap: usize,

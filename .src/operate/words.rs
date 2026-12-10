@@ -9,10 +9,6 @@ use crate::ffi::Str;
 /// `xmip_phrase_v1`: one of the fixed phrases ([`phrase`]), static.
 pub const PHRASE_ENTRYPOINT: &str = "xmip_phrase_v1";
 
-/// `xmip_act_word_v1`: the word an act crosses to a node as ([`act`]),
-/// static.
-pub const ACT_WORD_ENTRYPOINT: &str = "xmip_act_word_v1";
-
 /// `xmip_act_outcome_v1`: what came of an act whose status a node's door
 /// answered ([`outcome`]), and its word, static.
 pub const ACT_OUTCOME_ENTRYPOINT: &str = "xmip_act_outcome_v1";
@@ -79,16 +75,6 @@ pub mod phrase {
     pub const NO_AUDIT_DIRECTORY: i32 = 1;
     /// What the process stage says where it holds Subscriptions alone.
     pub const NO_WORK_PROCESS: i32 = 2;
-}
-
-/// The acts an operator takes on a node's nouns, `observe::Act`'s order.
-pub mod act {
-    pub const PAUSE: i32 = 0;
-    pub const RESUME: i32 = 1;
-    pub const REMOVE: i32 = 2;
-    pub const REPLAY: i32 = 3;
-    pub const RETRY: i32 = 4;
-    pub const DISMISS: i32 = 5;
 }
 
 /// What came of an act.
@@ -162,7 +148,7 @@ pub struct Boundaries {
 /// `xmip_cluster_said_v1` take section 10's shape.
 pub type SaidFn = super::design::DesignFn;
 
-/// `xmip_phrase_v1`, `xmip_act_word_v1`: a number in, a static text out.
+/// `xmip_phrase_v1`: a number in, a static text out.
 pub type WordFn = unsafe extern "C" fn(which: i32, out: *mut Str) -> i32;
 
 /// `xmip_act_outcome_v1`.
@@ -267,7 +253,6 @@ mod tests {
     fn every_entrypoint_matches_the_header() {
         for (define, name) in [
             ("XMIP_PHRASE_ENTRYPOINT", PHRASE_ENTRYPOINT),
-            ("XMIP_ACT_WORD_ENTRYPOINT", ACT_WORD_ENTRYPOINT),
             ("XMIP_ACT_OUTCOME_ENTRYPOINT", ACT_OUTCOME_ENTRYPOINT),
             ("XMIP_STATUS_MEANING_ENTRYPOINT", STATUS_MEANING_ENTRYPOINT),
             ("XMIP_BOUNDARIES_ENTRYPOINT", BOUNDARIES_ENTRYPOINT),
@@ -303,12 +288,6 @@ mod tests {
             ("XMIP_PHRASE_NOTHING_RECORDED", phrase::NOTHING_RECORDED),
             ("XMIP_PHRASE_NO_AUDIT_DIRECTORY", phrase::NO_AUDIT_DIRECTORY),
             ("XMIP_PHRASE_NO_WORK_PROCESS", phrase::NO_WORK_PROCESS),
-            ("XMIP_ACT_PAUSE", act::PAUSE),
-            ("XMIP_ACT_RESUME", act::RESUME),
-            ("XMIP_ACT_REMOVE", act::REMOVE),
-            ("XMIP_ACT_REPLAY", act::REPLAY),
-            ("XMIP_ACT_RETRY", act::RETRY),
-            ("XMIP_ACT_DISMISS", act::DISMISS),
             ("XMIP_ACTED_TAKEN", outcome::TAKEN),
             ("XMIP_ACTED_ASKED", outcome::ASKED),
             ("XMIP_ACTED_REFUSED", outcome::REFUSED),

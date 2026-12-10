@@ -3,7 +3,7 @@
 //!
 //! The designer in the VS Code extension holds no rule: its language server
 //! asks the runtime's library, which forwards each call to
-//! `xmip-core-configure`, where the cluster's file, its views, an Xmip
+//! `xmip-core-configure`, where the cluster's file, its views, a Xmip
 //! Application's routes, its filters, every edit and the one slicing are
 //! read, and a Work Process design is drawn, edited and compiled. Nine
 //! exports, one shape: text in, the answer written into the
@@ -14,7 +14,7 @@
 use crate::ffi::Str;
 
 /// `xmip_cluster_views_v1`: a cluster's `cluster.xmip` in, one view per
-/// artifact kind out (JSON, in memory only — ADR-0031 clause 2), an Xmip
+/// artifact kind out (JSON, in memory only — ADR-0031 clause 2), a Xmip
 /// Application's routes among them.
 pub const CLUSTER_VIEWS_ENTRYPOINT: &str = "xmip_cluster_views_v1";
 

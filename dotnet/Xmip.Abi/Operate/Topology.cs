@@ -28,7 +28,7 @@ public enum TopologyNodeKind
     Protocol = 9,
     /// <summary>A configured logical or physical location.</summary>
     Location = 10,
-    /// <summary>An Xmip cluster: the root its nodes hang under.</summary>
+    /// <summary>A Xmip cluster: the root its nodes hang under.</summary>
     Cluster = 11,
     /// <summary>One Xmip node of a cluster.</summary>
     Node = 12,
