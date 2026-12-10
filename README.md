@@ -62,8 +62,13 @@ symbol (`OperateAbi`), the structs that mirror the header (`XmipStr`,
 (`HealthState`, `Counted`, `RunList`, `Topology.cs`'s kinds, origins,
 patterns, relations, bands and columns, `AuditPhase`, `AuditSeverity`,
 `AuditKept`, `EventAction`, `EventOutcome`, `RemoteFollows`,
-`Protection`, `ReportKind`) and the two ways a .NET string crosses, one
-(`PinnedStr`) and several in one buffer (`Utf8Pack`). What calls through
+`Protection`, `ReportKind`, `ActionKind`, `Phrase`, `Acted`, `Sentence`,
+`TextForm`, `NounList`, `ListWord`) and the one way .NET text crosses, the
+custom marshallers every `[LibraryImport]` names: `XmipStrMarshaller` for a
+string, characters or UTF-8 bytes as one `XmipStr` (`XmipStrFromString`,
+`XmipStrFromChars`, `XmipStrFromUtf8` do the work), and
+`XmipStrListMarshaller` for several as an array of them
+(`XmipStrListFromStrings`). What calls through
 those declarations — the library loaded, each section called, the records
 read back — is `Xmip.Operate` in
 [xmip-core-operate](https://github.com/xmip-io/xmip-core-operate), beneath
@@ -72,8 +77,8 @@ amendment 2026-11-16). It compiles under C# 15's updated memory safety rules,
 a preview: no type is `unsafe`; an `unsafe` block stands only around a
 dereference or a framework call the runtime marks unsafe (`GCHandle.Free`);
 and a member whose safety rests on its caller is marked `unsafe` itself —
-`XmipStr`'s pointer, constructor and `Read`, `PinnedStr.Value`,
-`Utf8Pack.Borrow`, and every raw pointer a header struct exposes.
+`XmipStr`'s pointer, constructor, `Bytes` and `Read`, and every raw pointer
+a header struct exposes.
 `Module/` carries the module boundary's version and entrypoint, the status
 codes, and the shapes a module fills: the host, the descriptor, the module
 handle (`XmipModuleHandle`, the header's `XmipModule`), the table header,

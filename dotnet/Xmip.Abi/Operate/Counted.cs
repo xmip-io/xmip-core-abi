@@ -10,7 +10,9 @@ namespace Xmip.Abi.Operate;
 /// them (ADR-0076 clause 1); what each means is the runtime's to say
 /// (<c>xmip_counted_meaning_v1</c>).
 /// </summary>
+#pragma warning disable CA1008 // The header's XMIP_COUNTED_* start at 1; the zero member comes with the header's, so the binding keeps mirroring it.
 public enum Counted
+#pragma warning restore CA1008
 {
     /// <summary>Streams, at a Receive Location.</summary>
     Streams = 1,

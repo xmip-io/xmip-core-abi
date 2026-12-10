@@ -17,7 +17,9 @@ public enum XmipValueKind
     Number = 2,
 
     /// <summary>Text, UTF-8.</summary>
+#pragma warning disable CA1720 // The header's XMIP_VALUE_STRING: renamed with the header in the bottom-up naming round, never here alone.
     String = 3,
+#pragma warning restore CA1720
 
     /// <summary>Bytes.</summary>
     Binary = 4,

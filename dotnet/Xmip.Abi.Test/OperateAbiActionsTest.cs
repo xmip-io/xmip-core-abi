@@ -22,13 +22,13 @@ public sealed class OperateAbiActionsTest
     }
 
     [Theory]
-    [InlineData("XMIP_ACTION_KIND_ACT", OperateAbi.ActionKind.Act)]
-    [InlineData("XMIP_ACTION_KIND_CONFIGURE", OperateAbi.ActionKind.Configure)]
-    [InlineData("XMIP_ACTION_KIND_OUTSIDE", OperateAbi.ActionKind.Outside)]
-    [InlineData("XMIP_ACTION_KIND_NOT_YET_AVAILABLE", OperateAbi.ActionKind.NotYetAvailable)]
-    public void SaysEachKindAsTheHeaderDoes(string define, int number)
+    [InlineData("XMIP_ACTION_KIND_ACT", ActionKind.Act)]
+    [InlineData("XMIP_ACTION_KIND_CONFIGURE", ActionKind.Configure)]
+    [InlineData("XMIP_ACTION_KIND_OUTSIDE", ActionKind.Outside)]
+    [InlineData("XMIP_ACTION_KIND_NOT_YET_AVAILABLE", ActionKind.NotYetAvailable)]
+    public void SaysEachKindAsTheHeaderDoes(string define, ActionKind kind)
     {
-        Assert.Equal($"{number}", Header.Define("xmip_operate.h", define));
+        Assert.Equal(Header.Define("xmip_operate.h", define), kind.ToString("D"));
     }
 
     [Fact]

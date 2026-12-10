@@ -11,7 +11,7 @@ public enum SettingKind
     Text,
 
     /// <summary>A whole number, <c>integer</c>, within its least and most.</summary>
-    Integer,
+    WholeNumber,
 
     /// <summary><c>boolean</c>.</summary>
     Boolean,

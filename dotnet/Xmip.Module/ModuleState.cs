@@ -12,7 +12,7 @@ namespace Xmip.Module;
 /// </summary>
 internal sealed class ModuleState : IDisposable
 {
-    private readonly GCHandle _self;
+    private GCHandle<ModuleState> _self;
     private readonly XmipStr _name;
     private readonly XmipStr _capability;
     private readonly XmipPromoteVtable* _table;
@@ -25,12 +25,13 @@ internal sealed class ModuleState : IDisposable
         _capability = Native(unit.Capability);
         _table = (XmipPromoteVtable*)NativeMemory.Alloc((nuint)sizeof(XmipPromoteVtable));
 
+        // A typed handle is unsafe to take under the updated memory-safety
+        // rules: the node holds it as a pointer until Dispose frees it.
         unsafe
         {
             *_table = table;
+            _self = new GCHandle<ModuleState>(this);
         }
-
-        _self = GCHandle.Alloc(this);
     }
 
     /// <summary>The unit it serves.</summary>
@@ -54,7 +55,7 @@ internal sealed class ModuleState : IDisposable
     {
         unsafe
         {
-            return (ModuleState)GCHandle.FromIntPtr((nint)state).Target!;
+            return GCHandle<ModuleState>.FromIntPtr((nint)state).Target;
         }
     }
 
@@ -83,7 +84,7 @@ internal sealed class ModuleState : IDisposable
                     ModuleMinor = (uint)Math.Max(version.Minor, 0),
                     ModulePatch = (uint)Math.Max(version.Build, 0),
                 },
-                State = (void*)GCHandle.ToIntPtr(_self),
+                State = (void*)GCHandle<ModuleState>.ToIntPtr(_self),
                 Vtable = _table,
                 LastError = lastError,
                 Destroy = destroy,
@@ -108,7 +109,7 @@ internal sealed class ModuleState : IDisposable
         unsafe
         {
             NativeMemory.Free(_table);
-            _self.Free();
+            _self.Dispose();
         }
 
         Free(_name);
@@ -116,16 +117,18 @@ internal sealed class ModuleState : IDisposable
         Free(LastError);
     }
 
+    // Encoded straight into memory of its own, which the node never frees:
+    // no array is made of it first.
     private static XmipStr Native(string text)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(text);
-        byte* copy = (byte*)NativeMemory.Alloc((nuint)Math.Max(bytes.Length, 1));
+        int count = Encoding.UTF8.GetByteCount(text);
+        byte* copy = (byte*)NativeMemory.Alloc((nuint)Math.Max(count, 1));
 
         unsafe
         {
-            bytes.CopyTo(new Span<byte>(copy, bytes.Length));
+            int written = Encoding.UTF8.GetBytes(text, new Span<byte>(copy, count));
 
-            return new XmipStr(copy, (nuint)bytes.Length);
+            return new XmipStr(copy, (nuint)written);
         }
     }
 

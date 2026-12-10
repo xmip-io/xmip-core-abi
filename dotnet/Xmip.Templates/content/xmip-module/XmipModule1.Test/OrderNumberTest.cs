@@ -8,21 +8,37 @@ public sealed class OrderNumberTest
     [Fact]
     public void TheOrdersNumberIsReadFromItsMember()
     {
-        using MemoryStream order = Content("""{"number":"PO-4711","lines":3}""");
+        using Stream order = Content("""{"number":"PO-4711","lines":3}""");
 
-        Assert.Equal("PO-4711", OrderNumber.Read(order, "number"));
+        Assert.True(OrderNumber.TryRead(order, "number", out string? number, out _));
+        Assert.Equal("PO-4711", number);
     }
 
     [Fact]
     public void AnOrderWithoutTheMemberHasNoNumber()
     {
-        Assert.Null(OrderNumber.Read(Content("""{"reference":"PO-4711"}"""), "number"));
+        using Stream order = Content("""{"reference":"PO-4711"}""");
+
+        Assert.True(OrderNumber.TryRead(order, "number", out string? number, out _));
+        Assert.Null(number);
     }
 
     [Fact]
     public void ContentThatIsNotJsonIsRefused()
     {
-        Assert.Throws<RefusedException>(() => OrderNumber.Read(Content("not json"), "number"));
+        using Stream order = Content("not json");
+
+        Assert.False(OrderNumber.TryRead(order, "number", out _, out string? refusal));
+        Assert.Equal("the content is not JSON, or gives a member twice", refusal);
+    }
+
+    [Fact]
+    public void AnOrderGivingAMemberTwiceIsRefused()
+    {
+        using Stream order = Content("""{"number":"PO-4711","number":"PO-4712"}""");
+
+        Assert.False(OrderNumber.TryRead(order, "number", out _, out string? refusal));
+        Assert.Equal("the content is not JSON, or gives a member twice", refusal);
     }
 
     [Fact]
@@ -33,8 +49,8 @@ public sealed class OrderNumberTest
         Assert.Throws<RefusedException>(() => new OrderNumber().Open(settings));
     }
 
-    private static MemoryStream Content(string json)
+    private static StringStream Content(string json)
     {
-        return new MemoryStream(Encoding.UTF8.GetBytes(json));
+        return new StringStream(json, Encoding.UTF8);
     }
 }

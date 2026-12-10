@@ -5,9 +5,15 @@
 ```powershell
 dotnet new install Xmip.Templates
 dotnet new xmip-module --name Orders
-dotnet test Orders/Orders.slnx
-dotnet publish Orders/Orders --runtime linux-x64
+cd Orders
+dotnet test --solution Orders.slnx
+dotnet publish Orders --runtime linux-x64
 ```
+
+The test runs in the module's own folder: its `global.json` asks for
+SDK 11.0.101 or a later feature band and puts `dotnet test` on
+Microsoft.Testing.Platform, and the SDK reads a
+`global.json` from the folder it runs in, or one above it.
 
 `xmip-module` gives a Module with one Promote unit, `OrderNumber`, which
 promotes a JSON order's `number` into the Message's context at receive, and

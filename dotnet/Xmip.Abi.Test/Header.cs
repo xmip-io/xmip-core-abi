@@ -8,19 +8,17 @@ namespace Xmip.Abi.Test;
 /// The same reading xmip-core-powershell's HeaderStatus.ps1 does, so that a
 /// binding and a surface disagree with the header in the same test.
 /// </summary>
-internal static class Header
+internal static partial class Header
 {
     /// <summary><c>#define XMIP_OK 0</c>, <c>#define XMIP_E_INVALID (-1)</c>.</summary>
-    private static readonly Regex Status = new(
-        @"^#define\s+XMIP_(OK|E_[A-Z_]+)\s+\(?(-?\d+)\)?",
-        RegexOptions.Multiline);
+    [GeneratedRegex(@"^#define\s+XMIP_(OK|E_[A-Z_]+)\s+\(?(-?\d+)\)?", RegexOptions.Multiline)]
+    private static partial Regex Status { get; }
 
     /// <summary><c>XMIP_HEALTH_FINE = 0,</c>, <c>XMIP_TOPOLOGY_VIRTUAL_MACHINE = 2,</c>
     /// and the like, inside an enum: the family is the first word after the
     /// prefix, the member everything after it.</summary>
-    private static readonly Regex Enumerator = new(
-        @"^\s*XMIP_([A-Z]+)_([A-Z_]+)\s*=\s*(\d+)",
-        RegexOptions.Multiline);
+    [GeneratedRegex(@"^\s*XMIP_([A-Z]+)_([A-Z_]+)\s*=\s*(\d+)", RegexOptions.Multiline)]
+    private static partial Regex Enumerator { get; }
 
     /// <summary>The header's text, from beside the test assembly.</summary>
     public static string Text(string name)
