@@ -35,6 +35,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::manifest::Offline;
+
 /// One compiled unit a Module provides.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -50,15 +52,17 @@ pub struct ModuleUnit {
     /// That it works offline, said explicitly: the owner, 2026-10-22, *We
     /// can only use standards, code and compiled units that explicitly work
     /// offline!* A unit that does not say `true` is refused.
-    pub offline: bool,
+    pub offline: Offline,
     /// What a call to it may give, in declared order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<UnitSetting>,
 }
 
-/// What a unit can be called as.
+/// What a unit can be called as; a third party's `match` on it keeps a
+/// `_` arm, because Xmip may name another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum UnitCapability {
     /// A Preparation Step, on the Stream.
     Prepare,
@@ -112,13 +116,15 @@ impl UnitCapability {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UnitSetting {
+    /// Its name, as a step entry's settings name it.
     pub name: String,
     /// `text`, `integer`, `boolean`, `duration`, `address`, `secret`,
     /// `choice` or `table`.
     pub kind: String,
-    /// An integer's least and most.
+    /// An integer's least.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minimum: Option<i64>,
+    /// An integer's most.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maximum: Option<i64>,
     /// A choice's words.
@@ -139,8 +145,11 @@ pub struct UnitSetting {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum UnitDefault {
+    /// A TOML string, as every kind but an integer and a boolean is written.
     Text(String),
+    /// A TOML integer.
     Integer(i64),
+    /// A TOML boolean.
     Boolean(bool),
 }
 
@@ -164,6 +173,7 @@ mod tests {
         .expect("reads");
         let unit = &read.units[0];
         assert_eq!(unit.capability, UnitCapability::Prepare);
+        assert_eq!(unit.offline, Offline::Works);
         assert_eq!(unit.stages, ["receive", "send"]);
         assert_eq!(
             unit.settings[0].default,

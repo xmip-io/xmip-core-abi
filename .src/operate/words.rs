@@ -79,15 +79,21 @@ pub mod phrase {
 
 /// What came of an act.
 pub mod outcome {
+    /// `XMIP_ACTED_TAKEN`: the export answered `OK`.
     pub const TAKEN: i32 = 0;
+    /// `XMIP_ACTED_ASKED`: the export answered `AGAIN`.
     pub const ASKED: i32 = 1;
+    /// `XMIP_ACTED_REFUSED`: the export answered any other status.
     pub const REFUSED: i32 = 2;
 }
 
 /// The sentences about a scope on a surface.
 pub mod sentence {
+    /// `XMIP_SENTENCE_NOTHING_AT`: `Nothing at <scope> (<source>).`
     pub const NOTHING_AT: i32 = 0;
+    /// `XMIP_SENTENCE_NOTHING_BENEATH`: the same sentence, of what lies beneath the scope.
     pub const NOTHING_BENEATH: i32 = 1;
+    /// `XMIP_SENTENCE_NOTHING_MEASURED`: the same sentence, of what is measured at the scope.
     pub const NOTHING_MEASURED: i32 = 2;
 }
 
@@ -101,8 +107,11 @@ pub mod text {
 
 /// A noun's list.
 pub mod list {
+    /// `XMIP_LIST_SUBSCRIPTIONS`: a node's Subscriptions.
     pub const SUBSCRIPTIONS: i32 = 0;
+    /// `XMIP_LIST_EVENT_SUBSCRIPTIONS`: a node's Event subscriptions.
     pub const EVENT_SUBSCRIPTIONS: i32 = 1;
+    /// `XMIP_LIST_DEAD_MESSAGES`: a node's Dead Message Queue entries.
     pub const DEAD_MESSAGES: i32 = 2;
     /// A Work Process's Instances (section 29).
     pub const INSTANCES: i32 = 3;
@@ -124,24 +133,34 @@ pub mod list_word {
 
 /// What a status code means: static texts.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct StatusMeaning {
+#[derive(Clone, Copy, Debug)]
+pub struct StatusMeaning<'a> {
+    /// 1 where the header defines the code, else 0.
     pub known: u8,
-    pub name: Str,
-    pub meaning: Str,
+    /// Its name in the header, `NotFound`; `unknown` where the header does not define it.
+    pub name: Str<'a>,
+    /// One line of English an operator can read.
+    pub meaning: Str<'a>,
+    /// 1 where trying again could succeed, else 0.
     pub retryable: u8,
+    /// 1 where the instance is finished and must be destroyed, else 0.
     pub terminal: u8,
 }
 
 /// The two boundaries this build speaks: static texts.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Boundaries {
+#[derive(Clone, Copy, Debug)]
+pub struct Boundaries<'a> {
+    /// The module boundary's version, `XMIP_ABI_VERSION`.
     pub module_version: u32,
-    pub module_entrypoint: Str,
-    pub module_library_file_name: Str,
+    /// The symbol a module library exports, `XMIP_ENTRYPOINT`.
+    pub module_entrypoint: Str<'a>,
+    /// How this platform names a module's library.
+    pub module_library_file_name: Str<'a>,
+    /// The operator boundary's version, `XMIP_OPERATE_VERSION`.
     pub operate_version: u32,
-    pub operate_entrypoint: Str,
+    /// The symbol a runtime exports for surfaces, `XMIP_OPERATE_ENTRYPOINT`.
+    pub operate_entrypoint: Str<'a>,
 }
 
 /// `xmip_who_v1`, `xmip_run_said_v1`, `xmip_capability_said_v1` and
@@ -149,23 +168,23 @@ pub struct Boundaries {
 pub type SaidFn = super::design::DesignFn;
 
 /// `xmip_phrase_v1`: a number in, a static text out.
-pub type WordFn = unsafe extern "C" fn(which: i32, out: *mut Str) -> i32;
+pub type WordFn = unsafe extern "C" fn(which: i32, out: *mut Str<'_>) -> i32;
 
 /// `xmip_act_outcome_v1`.
-pub type ActOutcomeFn = unsafe extern "C" fn(status: i32, out: *mut i32, word: *mut Str) -> i32;
+pub type ActOutcomeFn = unsafe extern "C" fn(status: i32, out: *mut i32, word: *mut Str<'_>) -> i32;
 
 /// `xmip_status_meaning_v1`.
-pub type StatusMeaningFn = unsafe extern "C" fn(code: i32, out: *mut StatusMeaning) -> i32;
+pub type StatusMeaningFn = unsafe extern "C" fn(code: i32, out: *mut StatusMeaning<'_>) -> i32;
 
 /// `xmip_boundaries_v1`.
-pub type BoundariesFn = unsafe extern "C" fn(out: *mut Boundaries) -> i32;
+pub type BoundariesFn = unsafe extern "C" fn(out: *mut Boundaries<'_>) -> i32;
 
 /// `xmip_sentence_v1`, `xmip_list_words_v1`: a number and two texts in, the
 /// answer written into `out`, its true length in `out_len`.
 pub type SentenceFn = unsafe extern "C" fn(
     which: i32,
-    first: Str,
-    second: Str,
+    first: Str<'_>,
+    second: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -174,7 +193,7 @@ pub type SentenceFn = unsafe extern "C" fn(
 /// `xmip_act_said_v1`.
 pub type ActSaidFn = unsafe extern "C" fn(
     outcome: i32,
-    result: Str,
+    result: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -205,7 +224,7 @@ pub type FiguresLineFn = unsafe extern "C" fn(
 /// `xmip_text_v1`.
 pub type TextFn = unsafe extern "C" fn(
     which: i32,
-    text: Str,
+    text: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -213,9 +232,9 @@ pub type TextFn = unsafe extern "C" fn(
 
 /// `xmip_validated_v1`.
 pub type ValidatedFn = unsafe extern "C" fn(
-    path: Str,
+    path: Str<'_>,
     status: i32,
-    problems: *const Str,
+    problems: *const Str<'_>,
     problems_len: usize,
     out: *mut u8,
     cap: usize,
@@ -225,8 +244,8 @@ pub type ValidatedFn = unsafe extern "C" fn(
 /// `xmip_list_query_v1`.
 pub type ListQueryFn = unsafe extern "C" fn(
     list: i32,
-    entries: Str,
-    query: Str,
+    entries: Str<'_>,
+    query: Str<'_>,
     out: *mut u8,
     cap: usize,
     out_len: *mut usize,
@@ -234,7 +253,7 @@ pub type ListQueryFn = unsafe extern "C" fn(
 
 /// `xmip_list_columns_v1`.
 pub type ListColumnsFn =
-    unsafe extern "C" fn(list: i32, out: *mut Str, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(list: i32, out: *mut Str<'_>, cap: usize, out_len: *mut usize) -> i32;
 
 #[cfg(test)]
 mod tests {

@@ -28,23 +28,34 @@ pub const EVENT_SOURCE_UNREGISTERED: &str = "The Xmip event source is not regist
 
 /// Header section 9, `XmipPhase`, as it crosses: the lifecycle phase.
 pub mod phase {
+    /// `XMIP_PHASE_BEGIN`: the act is beginning.
     pub const BEGIN: i32 = 0;
+    /// `XMIP_PHASE_EXECUTE`: the act is under way.
     pub const EXECUTE: i32 = 1;
+    /// `XMIP_PHASE_FINISHED`: the act finished.
     pub const FINISHED: i32 = 2;
+    /// `XMIP_PHASE_FAILURE`: the act failed; always recorded, whatever the policy.
     pub const FAILURE: i32 = 3;
 }
 
 /// Header section 9, `XmipSeverity`, as it crosses.
 pub mod severity {
+    /// `XMIP_SEVERITY_INFORMATION`: information, the least severe.
     pub const INFORMATION: i32 = 0;
+    /// `XMIP_SEVERITY_WARNING`: a warning.
     pub const WARNING: i32 = 1;
+    /// `XMIP_SEVERITY_ERROR`: an error; always recorded, at any phase.
     pub const ERROR: i32 = 2;
 }
 
 /// Header section 9, `XmipKept`: what became of the record.
 pub mod kept {
+    /// `XMIP_KEPT_SUPPRESSED`: not kept, as the audit policy has it; never a failure.
     pub const SUPPRESSED: i32 = 0;
+    /// `XMIP_KEPT_PERSISTED`: the sink kept it.
     pub const PERSISTED: i32 = 1;
+    /// `XMIP_KEPT_OPERATING_SYSTEM`: the sink could not keep it and the operating system's
+    /// log does; `said` holds where and why.
     pub const OPERATING_SYSTEM: i32 = 2;
 }
 
@@ -53,13 +64,13 @@ pub mod kept {
 /// `out_kept`; where it went and why, when it did not go to the sink, into
 /// `said` as UTF-8, its true length in `said_len`.
 pub type AuditFn = unsafe extern "C" fn(
-    program: Str,
-    directory: Str,
-    action: Str,
+    program: Str<'_>,
+    directory: Str<'_>,
+    action: Str<'_>,
     phase: i32,
     severity: i32,
-    message: Str,
-    properties: *const Str,
+    message: Str<'_>,
+    properties: *const Str<'_>,
     properties_len: usize,
     out_kept: *mut i32,
     said: *mut u8,
@@ -71,8 +82,8 @@ pub type AuditFn = unsafe extern "C" fn(
 /// `query` holds `query_len` strings, key then value; the answer is the
 /// header's JSON, written into `out` as UTF-8, its true length in `out_len`.
 pub type AuditReadFn = unsafe extern "C" fn(
-    directory: Str,
-    query: *const Str,
+    directory: Str<'_>,
+    query: *const Str<'_>,
     query_len: usize,
     out: *mut u8,
     cap: usize,

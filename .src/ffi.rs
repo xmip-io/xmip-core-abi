@@ -8,39 +8,70 @@
 //! names.
 //!
 //! Declarations only. Nothing here dereferences a pointer, so nothing here is
-//! `unsafe` — the crate's `deny(unsafe_code)` stands untouched. The one place
-//! that legitimately crosses the boundary in this repository is the
+//! `unsafe` — the workspace's `deny(unsafe_code)` stands untouched. The one
+//! place that legitimately crosses the boundary in this repository is the
 //! conformance fixture in `examples/`, which lowers the lint at the top of the
-//! file with its reason, exactly as the manifest comment says the vtable will.
+//! file with its reason.
+//!
+//! What a pointer here borrows carries its lifetime, so the side that reads
+//! it holds the borrow to what the header promises: a [`Str`] or a
+//! [`Slice`] passed to a call is good for that call, and what a struct
+//! lends is good for as long as the struct's lifetime says.
+
+use core::marker::PhantomData;
+
+mod vtable;
+
+pub use vtable::{
+    ContractVtable, DIR_RECEIVE, DIR_SEND, DeliverySink, Diagnostic, PromoteVtable, PromotionSink,
+    TransportVtable, VtableHeader, WorkProcessVtable, value_kind,
+};
 
 /// Header section 3. `i32`, because that is what crosses the boundary.
 pub mod status {
+    /// `XMIP_OK`: the call did what it was asked.
     pub const OK: i32 = 0;
 
     // Caller error. The call was wrong; repeating it unchanged will fail again.
+    /// `XMIP_E_INVALID`: an argument outside its contract.
     pub const INVALID: i32 = -1;
+    /// `XMIP_E_UNSUPPORTED`: well formed, and not implemented here.
     pub const UNSUPPORTED: i32 = -2;
+    /// `XMIP_E_STATE`: the wrong lifecycle state for this call.
     pub const STATE: i32 = -3;
+    /// `XMIP_E_NOT_FOUND`: what the call names is not there.
     pub const NOT_FOUND: i32 = -4;
 
     // Data. The input is at fault, not the caller and not the environment.
+    /// `XMIP_E_MALFORMED`: not the standard it claims to be.
     pub const MALFORMED: i32 = -10;
+    /// `XMIP_E_CONTRACT`: well formed, and it violates the contract.
     pub const CONTRACT: i32 = -11;
+    /// `XMIP_E_TRUNCATED`: the stream ended in the middle of a structure.
     pub const TRUNCATED: i32 = -12;
 
     // Environment.
+    /// `XMIP_E_IO`: reading or writing failed below the module.
     pub const IO: i32 = -20;
+    /// `XMIP_E_TIMEOUT`: the time the call had ran out.
     pub const TIMEOUT: i32 = -21;
+    /// `XMIP_E_UNAVAILABLE`: the peer refused, or is down.
     pub const UNAVAILABLE: i32 = -22;
+    /// `XMIP_E_AUTH`: the peer refused who the call is, or what it may do.
     pub const AUTH: i32 = -23;
+    /// `XMIP_E_CAPACITY`: a quota, a limit or a resource is used up.
     pub const CAPACITY: i32 = -24;
 
     // Control.
+    /// `XMIP_E_CANCELLED`: the host asked for cancellation.
     pub const CANCELLED: i32 = -30;
+    /// `XMIP_E_AGAIN`: it would block; not a failure.
     pub const AGAIN: i32 = -31;
 
     // Terminal. The module instance is unusable and must be destroyed.
+    /// `XMIP_E_INTERNAL`: a defect in the module.
     pub const INTERNAL: i32 = -40;
+    /// `XMIP_E_PANIC`: a panic was caught at the boundary.
     pub const PANIC: i32 = -41;
 
     /// `XMIP_IS_RETRYABLE`. A property of the code, not of the call site.
@@ -59,32 +90,67 @@ pub mod status {
 /// A borrowed byte range. Header section 2: never owned by the receiver,
 /// never null-terminated, valid only for the duration of the call it was
 /// passed to. `ptr` may be null only when `len` is 0.
+///
+/// `'a` is that borrow: a function the boundary calls takes a `Slice<'_>`,
+/// whose lifetime is the call's, so what it reads out of one cannot outlive
+/// the call without the compiler refusing it (the Nomicon, *Unbounded
+/// lifetimes*). The marker has no size; the layout is the header's.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Slice {
+#[derive(Clone, Copy, Debug)]
+pub struct Slice<'a> {
+    /// The first byte; null only when `len` is 0.
     pub ptr: *const u8,
+    /// How many bytes the range holds.
     pub len: usize,
+    borrowed: PhantomData<&'a [u8]>,
+}
+
+impl<'a> Slice<'a> {
+    /// A borrow of `bytes`, for as long as they are.
+    #[must_use]
+    pub const fn new(bytes: &'a [u8]) -> Self {
+        Self {
+            ptr: bytes.as_ptr(),
+            len: bytes.len(),
+            borrowed: PhantomData,
+        }
+    }
+
+    /// The empty range, which the header permits as `{ NULL, 0 }`.
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            ptr: core::ptr::null(),
+            len: 0,
+            borrowed: PhantomData,
+        }
+    }
 }
 
 /// A borrowed UTF-8 string; a [`Slice`] whose producer guarantees valid
 /// UTF-8. `typedef XmipSlice XmipStr` in the header, a distinct type here
-/// because Rust can afford the distinction the typedef could not.
+/// because Rust can afford the distinction the typedef could not. `'a` is
+/// the borrow, as [`Slice`]'s is.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Str {
+#[derive(Clone, Copy, Debug)]
+pub struct Str<'a> {
+    /// The first byte of the UTF-8 text; null only when `len` is 0.
     pub ptr: *const u8,
+    /// How many bytes the text holds; no terminating null follows them.
     pub len: usize,
+    borrowed: PhantomData<&'a str>,
 }
 
-impl Str {
-    /// A borrow of a `'static` string — the one case where the "valid only
-    /// for the call" rule is satisfied trivially, and the case a descriptor's
-    /// names are expected to be.
+impl<'a> Str<'a> {
+    /// A borrow of `text`, for as long as it is: `'static` for a
+    /// descriptor's names, the case where the "valid only for the call"
+    /// rule is satisfied trivially.
     #[must_use]
-    pub const fn from_static(text: &'static str) -> Self {
+    pub const fn new(text: &'a str) -> Self {
         Self {
             ptr: text.as_ptr(),
             len: text.len(),
+            borrowed: PhantomData,
         }
     }
 
@@ -94,63 +160,115 @@ impl Str {
         Self {
             ptr: core::ptr::null(),
             len: 0,
+            borrowed: PhantomData,
+        }
+    }
+
+    /// The same borrow, as its bytes.
+    #[must_use]
+    pub const fn as_slice(self) -> Slice<'a> {
+        Slice {
+            ptr: self.ptr,
+            len: self.len,
+            borrowed: PhantomData,
         }
     }
 }
 
 /// Header section 4: what the module says it is, in wire form. The idiomatic
 /// form is [`crate::descriptor::ModuleDescriptor`]; this is the one that
-/// crosses.
+/// crosses. `'a` is how long the module lends its names: the instance they
+/// describe.
 #[repr(C)]
-#[derive(Clone, Copy)]
-pub struct WireDescriptor {
+#[derive(Clone, Copy, Debug)]
+pub struct WireDescriptor<'a> {
+    /// The boundary version the module speaks, `XMIP_ABI_VERSION`.
     pub abi_version: u32,
-    pub provider: Str,
-    pub module: Str,
-    pub standard: Str,
+    /// The provider part of the repository name: `saxon` in `xmip-saxon-transform-xslt`.
+    pub provider: Str<'a>,
+    /// The module part, the capability loading it: `transform` there.
+    pub module: Str<'a>,
+    /// The standard part, `xslt` there; empty only when the provider is `core`.
+    pub standard: Str<'a>,
+    /// The major trait version the module was built against, which the host must drive.
     pub trait_major: u32,
+    /// The minor trait version the module was built against.
     pub trait_minor: u32,
+    /// The module's own major version, with no compatibility meaning for the host.
     pub module_major: u32,
+    /// The module's own minor version.
     pub module_minor: u32,
+    /// The module's own patch version.
     pub module_patch: u32,
 }
 
 /// Header section 6: what a module may call back into. Deliberately small —
-/// no allocator, no thread pool, no clock, no configuration store.
+/// no allocator, no thread pool, no clock, no configuration store. `'a` is
+/// how long what `journey_id` answers is good for.
 #[repr(C)]
-pub struct Host {
+#[derive(Debug)]
+pub struct Host<'a> {
+    /// The boundary version the host speaks; a module that cannot support it answers
+    /// `UNSUPPORTED` from the entrypoint rather than failing later.
     pub abi_version: u32,
+    /// The host's own context, opaque to the module and handed back to each function below.
     pub ctx: *mut core::ffi::c_void,
+    /// Called by the module to log `message` under `target` at an `XmipLogLevel`, from 1
+    /// (error) to 5 (trace).
     pub log: Option<
-        unsafe extern "C" fn(ctx: *mut core::ffi::c_void, level: i32, target: Str, message: Str),
+        unsafe extern "C" fn(
+            ctx: *mut core::ffi::c_void,
+            level: i32,
+            target: Str<'_>,
+            message: Str<'_>,
+        ),
     >,
+    /// Cooperative cancellation, called by the module: non-zero means unwind and answer
+    /// `CANCELLED`. Cheap enough to call in a read loop.
     pub cancelled: Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void) -> i32>,
-    pub journey_id: Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void) -> Str>,
+    /// Called by the module for the journey of the call in flight, for logs and audit;
+    /// empty when the module runs outside a journey.
+    pub journey_id: Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void) -> Str<'a>>,
 }
 
-/// Header section 7: the module handle the entrypoint fills.
+/// Header section 7: the module handle the entrypoint fills. `'a` is how
+/// long what the instance lends is good for: its names for its life, the
+/// text `last_error` answers until the next call on it.
 #[repr(C)]
-pub struct Module {
-    pub descriptor: WireDescriptor,
+#[derive(Debug)]
+pub struct Module<'a> {
+    /// What the module says it is; the host refuses one that is not well formed.
+    pub descriptor: WireDescriptor<'a>,
+    /// Module-private, opaque to the host, and passed back to every function.
     pub state: *mut core::ffi::c_void,
+    /// The trait table `descriptor.module` names; the host selects its type by that name,
+    /// and a mismatch is refused at load, never cast.
     pub vtable: *const core::ffi::c_void,
-    pub last_error: Option<unsafe extern "C" fn(state: *mut core::ffi::c_void) -> Str>,
+    /// Called by the host for the detail of the most recent failing call on this instance,
+    /// borrowed until the next call; empty is legal.
+    pub last_error: Option<unsafe extern "C" fn(state: *mut core::ffi::c_void) -> Str<'a>>,
+    /// Called by the host to destroy the instance, the last call on `state`.
     pub destroy: Option<unsafe extern "C" fn(state: *mut core::ffi::c_void)>,
 }
 
 /// `XmipCreateModuleFn`: the one exported symbol's signature, named
 /// [`crate::XMIP_ENTRYPOINT`].
-pub type CreateModuleFn = unsafe extern "C" fn(host: *const Host, out: *mut Module) -> i32;
+pub type CreateModuleFn = unsafe extern "C" fn(host: *const Host<'_>, out: *mut Module<'_>) -> i32;
 
 /// An owned byte buffer crossing the boundary. Header section 2:
 /// released by calling the function it carries — never `free()`, never the
 /// receiver's allocator, because no allocator is shared across the boundary
 /// (specification section 4, the rule with no exceptions).
 #[repr(C)]
+#[derive(Debug)]
 pub struct Buffer {
+    /// The bytes, the owner's until released.
     pub ptr: *mut u8,
+    /// How many bytes `ptr` holds.
     pub len: usize,
+    /// The side that allocated the bytes, handed back to `release`.
     pub owner: *mut core::ffi::c_void,
+    /// Called by the receiver to give the bytes back to `owner`; never `free()`.
     pub release:
         Option<unsafe extern "C" fn(owner: *mut core::ffi::c_void, ptr: *mut u8, len: usize)>,
 }
@@ -159,8 +277,12 @@ pub struct Buffer {
 /// stream never crosses as a buffer. `read` returns bytes written, 0 at end
 /// of stream, or a negative status — and a short read is not end of stream.
 #[repr(C)]
+#[derive(Debug)]
 pub struct Reader {
+    /// The source's own context, handed back to `read`.
     pub ctx: *mut core::ffi::c_void,
+    /// Called by the consumer to fill `buf` with at most `len` bytes; answers the bytes
+    /// written, 0 at end of stream, or a negative status.
     pub read:
         Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, buf: *mut u8, len: usize) -> i64>,
 }
@@ -170,237 +292,23 @@ pub struct Reader {
 /// failure path, with the outcome so far — so a sink can tell a completed
 /// stream from an abandoned one.
 #[repr(C)]
+#[derive(Debug)]
 pub struct Writer {
+    /// The sink's own context, handed back to `write` and `finish`.
     pub ctx: *mut core::ffi::c_void,
+    /// Called by the producer with `len` bytes; answers the bytes accepted or a negative
+    /// status, and the producer re-offers what was not accepted.
     pub write: Option<
         unsafe extern "C" fn(ctx: *mut core::ffi::c_void, buf: *const u8, len: usize) -> i64,
     >,
+    /// Called by the producer exactly once, the failure path included, with the outcome
+    /// so far; answers a status.
     pub finish: Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, outcome: i32) -> i32>,
-}
-
-/// Every trait table begins with this; header section 8. `trait_major` and
-/// `trait_minor` repeat the descriptor's, and a table that states another
-/// version is refused before anything on it is called. `configure` runs
-/// once before `start`; `start` and `stop` may repeat in that order; calls on
-/// the trait itself are legal only between them, for every trait, a unit's
-/// included. Conformance rule 7: a module tolerates `stop` without `start`
-/// and unknown keys in the TOML fragment, because a host crashing during
-/// recovery calls these in orders no happy path produces.
-#[repr(C)]
-pub struct VtableHeader {
-    pub trait_major: u32,
-    pub trait_minor: u32,
-    pub configure: Option<unsafe extern "C" fn(state: *mut core::ffi::c_void, toml: Str) -> i32>,
-    pub start: Option<unsafe extern "C" fn(state: *mut core::ffi::c_void) -> i32>,
-    pub stop: Option<unsafe extern "C" fn(state: *mut core::ffi::c_void) -> i32>,
-}
-
-/// `XMIP_DIR_RECEIVE` / `XMIP_DIR_SEND`; header section 9. One module may
-/// declare both — ADR-0010's direction neutrality, which retired a split that
-/// once said everything twice across 44 repositories.
-pub const DIR_RECEIVE: u32 = 1;
-pub const DIR_SEND: u32 = 2;
-
-/// Where a receiving transport hands a stream to the host; header section 9.
-/// The one place the boundary is concurrent in the module-to-host direction:
-/// the module calls `deliver` on threads of its own choosing, and the host's
-/// sink is thread-safe (specification section 5). `reply` is null when the
-/// transport has no reply channel — a fact about the protocol, never about
-/// the artifact.
-#[repr(C)]
-pub struct DeliverySink {
-    pub ctx: *mut core::ffi::c_void,
-    pub deliver: Option<
-        unsafe extern "C" fn(
-            ctx: *mut core::ffi::c_void,
-            body: *const Reader,
-            peer: Str,
-            reply: *const Writer,
-        ) -> i32,
-    >,
-}
-
-/// The transport trait table; header section 9. Receiving is push — the host
-/// installs the sink after `configure` and before `start`, and the module
-/// delivers when a stream arrives. Sending is pull. A module that declares
-/// one direction answers `UNSUPPORTED` from the other.
-#[repr(C)]
-pub struct TransportVtable {
-    pub header: VtableHeader,
-    pub directions: u32,
-    pub set_sink: Option<
-        unsafe extern "C" fn(state: *mut core::ffi::c_void, sink: *const DeliverySink) -> i32,
-    >,
-    pub send: Option<
-        unsafe extern "C" fn(
-            state: *mut core::ffi::c_void,
-            body: *const Reader,
-            reply: *const Writer,
-        ) -> i32,
-    >,
-}
-
-/// One thing the module has to say about a stream; header section 3. Borrowed
-/// from the module and valid until the next call on the same instance.
-/// `offset` is `u64::MAX` when the diagnostic has no byte position.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Diagnostic {
-    pub code: i32,
-    pub message: Str,
-    pub location: Str,
-    pub offset: u64,
-}
-
-/// The contract trait table; header section 12. `load` interprets the
-/// descriptor in the standard's own terms — a schema document, a pattern, a
-/// message type — and hands back an opaque contract; `validate` judges a
-/// stream against it, `OK` with `out_len` 0 when the stream holds; `implies`
-/// answers what the contract already determines about a key, or `NOT_FOUND`.
-/// The Rust technologies under `xmip-core-contract` implement the same shape
-/// through the `Contract` trait; this is the form a module in any other
-/// language presents (ADR-0042 decision 3).
-#[repr(C)]
-pub struct ContractVtable {
-    pub header: VtableHeader,
-    pub load: Option<
-        unsafe extern "C" fn(
-            state: *mut core::ffi::c_void,
-            descriptor: Str,
-            out_contract: *mut *mut core::ffi::c_void,
-        ) -> i32,
-    >,
-    pub release: Option<
-        unsafe extern "C" fn(state: *mut core::ffi::c_void, contract: *mut core::ffi::c_void),
-    >,
-    pub validate: Option<
-        unsafe extern "C" fn(
-            state: *mut core::ffi::c_void,
-            contract: *mut core::ffi::c_void,
-            input: *const Reader,
-            out: *mut *const Diagnostic,
-            out_len: *mut usize,
-        ) -> i32,
-    >,
-    pub implies: Option<
-        unsafe extern "C" fn(
-            state: *mut core::ffi::c_void,
-            contract: *mut core::ffi::c_void,
-            key: Str,
-            out: *mut Str,
-        ) -> i32,
-    >,
-}
-
-/// Header section 13: a Work Process unit, advanced one turn at a time.
-/// `declared` borrows what the unit declares until `destroy`; `advance`
-/// writes a turn's answer into the host's buffer, or answers `CAPACITY`
-/// with the bytes it needs in `out_len`. The module keeps nothing between
-/// turns, so between `start` and `stop` `advance` is called from any thread,
-/// many at once.
-#[repr(C)]
-pub struct WorkProcessVtable {
-    pub header: VtableHeader,
-    pub declared:
-        Option<unsafe extern "C" fn(state: *mut core::ffi::c_void, out: *mut Slice) -> i32>,
-    pub advance: Option<
-        unsafe extern "C" fn(
-            state: *mut core::ffi::c_void,
-            turn: Slice,
-            out: *mut u8,
-            cap: usize,
-            out_len: *mut usize,
-        ) -> i32,
-    >,
-}
-
-/// `XmipValueKind`; header section 10. A C enum, so an `i32` on the wire.
-pub mod value_kind {
-    pub const NULL: i32 = 0;
-    pub const BOOL: i32 = 1;
-    pub const NUMBER: i32 = 2;
-    pub const STRING: i32 = 3;
-    pub const BINARY: i32 = 4;
-    pub const SEQUENCE: i32 = 5;
-    pub const MAP: i32 = 6;
-}
-
-/// Where a Promote unit hands each value it promotes; header section 14.
-/// What `promoted` is handed is borrowed for that call.
-#[repr(C)]
-pub struct PromotionSink {
-    pub ctx: *mut core::ffi::c_void,
-    pub promoted: Option<
-        unsafe extern "C" fn(
-            ctx: *mut core::ffi::c_void,
-            property: Str,
-            kind: i32,
-            value: Slice,
-        ) -> i32,
-    >,
-}
-
-/// Header section 14: a Promote unit. `open` takes a step entry's stage word
-/// and its settings as one JSON object and gives back the step, once per
-/// entry; `promote` reads a Message's content and hands each value found to
-/// the sink, from any thread, many at once; `release` lets a step go.
-#[repr(C)]
-pub struct PromoteVtable {
-    pub header: VtableHeader,
-    pub open: Option<
-        unsafe extern "C" fn(
-            state: *mut core::ffi::c_void,
-            stage: Str,
-            settings: Str,
-            out_step: *mut *mut core::ffi::c_void,
-        ) -> i32,
-    >,
-    pub release:
-        Option<unsafe extern "C" fn(state: *mut core::ffi::c_void, step: *mut core::ffi::c_void)>,
-    pub promote: Option<
-        unsafe extern "C" fn(
-            state: *mut core::ffi::c_void,
-            step: *mut core::ffi::c_void,
-            content: *const Reader,
-            sink: *const PromotionSink,
-        ) -> i32,
-    >,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_promote_table_is_the_headers_shape() {
-        let pointer = core::mem::size_of::<usize>();
-        assert_eq!(
-            core::mem::size_of::<PromoteVtable>(),
-            core::mem::size_of::<VtableHeader>() + 3 * pointer
-        );
-        assert_eq!(core::mem::size_of::<PromotionSink>(), 2 * pointer);
-        assert_eq!(value_kind::BINARY, 4);
-    }
-
-    #[test]
-    fn the_work_process_table_is_the_headers_shape() {
-        let pointer = core::mem::size_of::<usize>();
-        assert_eq!(
-            core::mem::size_of::<WorkProcessVtable>(),
-            core::mem::size_of::<VtableHeader>() + 2 * pointer
-        );
-    }
-
-    #[test]
-    fn the_contract_table_is_the_headers_shape() {
-        // Five words of header, then four function pointers, on the wire.
-        let pointer = core::mem::size_of::<usize>();
-        assert_eq!(
-            core::mem::size_of::<ContractVtable>(),
-            core::mem::size_of::<VtableHeader>() + 4 * pointer
-        );
-        assert_eq!(core::mem::size_of::<Diagnostic>(), 8 + 2 * 2 * pointer + 8);
-    }
 
     #[test]
     fn the_status_numbers_are_the_headers_numbers() {
@@ -426,7 +334,7 @@ mod tests {
 
     #[test]
     fn a_static_str_borrows_correctly() {
-        let s = Str::from_static("core");
+        let s = Str::new("core");
 
         assert_eq!(s.len, 4);
         assert!(!s.ptr.is_null());

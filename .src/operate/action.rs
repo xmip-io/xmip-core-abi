@@ -36,7 +36,7 @@ pub type ActionTypesFn = unsafe extern "C" fn(out: *mut u8, cap: usize, out_len:
 /// `xmip_action_preview_v1`: what an operator sees before confirming an
 /// action on objects, as JSON. Pure.
 pub type ActionPreviewFn =
-    unsafe extern "C" fn(input: Str, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(input: Str<'_>, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
 
 #[cfg(test)]
 mod tests {

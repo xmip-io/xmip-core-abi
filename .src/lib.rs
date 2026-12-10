@@ -9,6 +9,10 @@
 //! layout, so it never appears in a signature that reaches the header. The
 //! traits below are Xmip-side ergonomics over a `#[repr(C)]` vtable.
 
+// The boundary is the contract every other language reads: each item says
+// what it is.
+#![warn(missing_docs)]
+
 pub mod boundaries;
 pub mod descriptor;
 pub mod ffi;
@@ -19,11 +23,12 @@ pub mod unit;
 pub mod unwind;
 
 pub use descriptor::{
-    Expectation, ModuleDescriptor, XMIP_ABI_VERSION, XMIP_ENTRYPOINT, accepts, validate_module_abi,
+    Expectation, ModuleDescriptor, Refusal, XMIP_ABI_VERSION, XMIP_ENTRYPOINT, accepts,
+    validate_module_abi,
 };
 pub use manifest::{
     ExecutionHostKind, ExtensionEntrypoint, ExtensionManifest, Module, ModuleCapability,
-    ModuleEntrypoint, ModuleIdentity, ModuleManifest,
+    ModuleEntrypoint, ModuleIdentity, ModuleManifest, Offline, Trusted,
 };
 pub use operate::{
     HealthEntry, Measurement, Operate, OperateFn, Scope, XMIP_OPERATE_ENTRYPOINT,

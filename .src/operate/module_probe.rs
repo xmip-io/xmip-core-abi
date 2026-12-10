@@ -14,4 +14,4 @@ pub const MODULE_PROBE_ENTRYPOINT: &str = "xmip_module_probe_v1";
 /// out, as JSON in `out` as UTF-8, its true length in `out_len` whether or
 /// not it fit.
 pub type ModuleProbeFn =
-    unsafe extern "C" fn(library: Str, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;
+    unsafe extern "C" fn(library: Str<'_>, out: *mut u8, cap: usize, out_len: *mut usize) -> i32;

@@ -86,6 +86,7 @@ const MEANINGS: [(i32, &str, &str); 17] = [
 /// What one code means.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusMeaning {
+    /// The code asked about, as it crossed.
     pub code: i32,
     /// Whether the header defines it.
     pub known: bool,
@@ -93,7 +94,10 @@ pub struct StatusMeaning {
     pub name: &'static str,
     /// One line an operator can read.
     pub meaning: &'static str,
+    /// Whether trying again could succeed, `XMIP_IS_RETRYABLE`; false for an unknown code.
     pub retryable: bool,
+    /// Whether the instance is finished and must be destroyed, `XMIP_IS_TERMINAL`; false
+    /// for an unknown code.
     pub terminal: bool,
 }
 
