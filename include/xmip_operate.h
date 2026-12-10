@@ -2476,8 +2476,8 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *         apart by what it holds), node (the node a cluster.xmip is sliced
  *         for), publication (optional: the TOML text of a publication the
  *         surface holds, section 8's, a node's own or its cluster's
- *         gathered one; read by the Firewall Report alone, every other
- *         Report ignoring it), program, directory: the Report is opened on that
+ *         gathered one; read by the Firewall & Proxy Report alone, every
+ *         other Report ignoring it), program, directory: the Report is opened on that
  *         configuration - read, where it is a quick one this section reads
  *         itself, or probed by its Quest - and changes nothing. A report that
  *         cannot be opened - none, not yet available, quick and presented by
@@ -2530,47 +2530,46 @@ typedef XmipStatus (*XmipSecretsFn)(const XmipRemote *remote, uint64_t caller, X
  *         xmip-<node>); their states are the moods the node says, done
  *         first, and a figure behind a row is one it published, by its
  *         scope, the word of what it counts (section 4) and its value.
- *         The Firewall Report (amendment 2026-12-08) takes no parameter;
- *         its row is a crossing and its detail firewall, what the firewall
- *         declares of it: open, closed or not declared. Each row is one
- *         crossing a node makes, as the cluster's file places its work and
- *         the firewall it names in [environment] firewall, a file beside it,
- *         opens or shuts it: every TCP port a node listens on or reaches and
- *         every path a file-based Location touches. A cluster's file gives
- *         the crossings of every node it declares; node only slices its
+ *         The Firewall & Proxy Report (amendments 2026-12-08 and
+ *         2026-12-10; ADR-0079) takes no parameter and says what is blocked
+ *         and why; its row is a crossing and its detail cause. Each row is
+ *         one crossing a node makes or accepts, as the cluster's file places
+ *         its work: every TCP port a node listens on or reaches and every
+ *         path a file-based Location touches; and each trusted proxy no
+ *         crossing is accepted through. A cluster's file gives the
+ *         crossings of every node it declares; node only slices its
  *         configuration. A row's name is the node, its direction - inbound
  *         (the other side reaches the node) or outbound (the node reaches
  *         it) - the protocol ("not declared" where no opening says one), the
  *         port or path and the other side: a node, a far end, or "any far
- *         end" where no firewall names one. Its states, in the tally's
- *         order, which is the rows' too: refused (attempted and refused at
- *         least once), undeclared (attempted, and no opening names it),
- *         unused (open, never attempted), used (open, attempted, never
- *         refused), closed (shut, never attempted), not declared (no
- *         firewall declares it, never attempted) and not counted (a
- *         crossing inside the cluster, or no publication given). A row in
- *         full has behind it the figures the publication counted at the
- *         node, attempts and refused, and says when it was last attempted
- *         (RFC 3339, UTC). Without a publication nothing is counted. A
- *         node's own configuration names no firewall and makes no crossing
- *         to a far end. A parameter is refused, which it takes none of, and
- *         so is a firewall named and not there or not readable.
- *         The Proxy Report (ADR-0079) takes no parameter; its row is a
- *         crossing, named as the Firewall Report's, over the same crossings,
- *         and its detail probed, what a probe through its proxy met: tunnel
- *         opened, certificate another's (an inspecting proxy's), tunnel
- *         refused, proxy unreachable, tunnel opened, or not probed. Each row
- *         is one crossing judged within the proxy settings: the
+ *         end" where no firewall names one. Its cause is the firewall's word
+ *         beside the proxy's: what the firewall named in [environment]
+ *         firewall, a file beside it, declares of it - open, closed or not
+ *         declared - and its verdict within the proxy settings, the
  *         infrastructure's, which the file named in [environment] proxy,
- *         beside it, stands in for, and each node's own [proxy]. Its states
- *         are its verdicts, in the rows' order: blocked, not through its
- *         proxy, accepted from an untrusted proxy, trusted, unused,
- *         bypassing, reached through, accepted through, reached directly,
- *         accepted directly, inside the cluster and not declared. A row in
- *         full says the proxy it crosses, or the trusted proxy it is, and
- *         who said the settings it is judged by: the node's configuration
- *         or the infrastructure's settings. A parameter is refused, and so
- *         is a proxy file named and not there or not readable.
+ *         beside it, stands in for, and each node's own [proxy]: reached
+ *         through, blocked, bypassing, not through its proxy or reached
+ *         directly; accepted through, accepted from an untrusted proxy or
+ *         accepted directly; trusted, unused; inside the cluster, for a
+ *         crossing no firewall or proxy stands in; or not declared. Its
+ *         states, in the tally's order, which is the rows' too: blocked by
+ *         firewall and proxy, blocked by firewall, blocked by proxy, refused
+ *         (neither blocks it, and it was attempted and refused at least
+ *         once), open and not declared (neither the firewall nor the proxy
+ *         settings declare it); within a state, in the order the cluster's
+ *         file makes them. A row in full has behind it the figures the
+ *         publication counted at the node, attempts and refused, says when
+ *         it was last attempted (RFC 3339, UTC), the proxy it crosses or the
+ *         trusted proxy it is, and who said the settings it is judged by:
+ *         the node's configuration or the infrastructure's settings; where
+ *         it crosses a proxy, it is probed through it from where it is
+ *         opened, and says what the probe met: tunnel opened, certificate
+ *         another's (an inspecting proxy's), tunnel refused, proxy
+ *         unreachable, or not probed. The list and the rows probe nothing.
+ *         Without a publication nothing is counted. A node's own
+ *         configuration names no firewall and makes no crossing to a far
+ *         end. A parameter is refused, which it takes none of, and so is a
+ *         firewall or a proxy file named and not there or not readable.
  * XMIP_OK with the answer. XMIP_E_INVALID with the refusal, one sentence
  * opening REFUSED: an act that is none, arguments that do not read, a report
  * not in the list or not yet available, a quick report another reader
@@ -2927,7 +2926,8 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                8), empty where nothing was published;
  *                                input and argument unused, nothing asked
  *                                of a node. What a surface opens the
- *                                Firewall Report with (section 25).
+ *                                Firewall & Proxy Report with (section
+ *                                25).
  *   xmip_surface_act_v1          input {"action","objects":[{"node","target",
  *                                "expected"}]}, an action on objects of its
  *                                type (section 30), each node asked once:
