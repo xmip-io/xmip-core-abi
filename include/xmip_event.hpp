@@ -586,7 +586,7 @@ namespace xmip::event
             {
                 return std::unexpected(
                     Refusal{status, std::string(reinterpret_cast<const char *>(said),
-                                                std::min(said_len, sizeof said))});
+                                                (std::min)(said_len, sizeof said))});
             }
             return EventSubscription(
                 std::make_unique<EventSubscription::Held>(&symbols, handle, std::move(callback)));
