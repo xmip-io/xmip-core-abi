@@ -51,6 +51,8 @@ public static partial class OperateAbi
 
     /// <summary>A read publication's topology links: section 8.</summary>
     public const string PublicationLinksEntrypoint = "xmip_publication_links_v1";
+    /// <summary>Section 8's optional measurements in link-array order.</summary>
+    public const string PublicationLinkTrafficEntrypoint = "xmip_publication_link_traffic_v1";
 
     /// <summary>One of a read publication's run lists: section 8.</summary>
     public const string PublicationRunEntrypoint = "xmip_publication_run_v1";
@@ -114,6 +116,9 @@ public static partial class OperateAbi
     /// <summary>A cluster's <c>cluster.xmip</c>, one view per artifact kind:
     /// section 10, forwarded to <c>configure::views::Views::of</c>.</summary>
     public const string ClusterViewsEntrypoint = "xmip_cluster_views_v1";
+
+    /// <summary>A cluster's static configured topology as a publication.</summary>
+    public const string ClusterTopologyEntrypoint = "xmip_cluster_topology_v1";
 
     /// <summary>A filter's text as rows and groups: section 10,
     /// <c>configure::filter::structure</c>.</summary>

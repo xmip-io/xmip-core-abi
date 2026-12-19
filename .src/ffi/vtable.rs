@@ -178,6 +178,16 @@ pub struct WorkProcessVtable {
             out_len: *mut usize,
         ) -> i32,
     >,
+    /// Trait 1.1: read-only completion model over an Instance and current UTC time.
+    /// `NOT_FOUND` means no supported estimate; OK writes nanoseconds since the epoch.
+    pub expected_completion: Option<
+        unsafe extern "C" fn(
+            state: *mut core::ffi::c_void,
+            instance: Slice<'_>,
+            now_unix_nanos: i64,
+            out_unix_nanos: *mut i64,
+        ) -> i32,
+    >,
 }
 
 /// `XmipValueKind`; header section 10. A C enum, so an `i32` on the wire.
@@ -271,7 +281,7 @@ mod tests {
         let pointer = size_of::<usize>();
         assert_eq!(
             size_of::<WorkProcessVtable>(),
-            size_of::<VtableHeader>() + 2 * pointer
+            size_of::<VtableHeader>() + 3 * pointer
         );
     }
 

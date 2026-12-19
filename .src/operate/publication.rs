@@ -12,6 +12,8 @@ use super::{HealthEntry, Measurement, Scope};
 use crate::ffi::Str;
 
 mod topology;
+mod traffic;
+pub use traffic::{LinkTraffic, LinkTrafficFn, TRAFFIC_ENTRYPOINT};
 
 pub use topology::{band, column, kind, origin, pattern, relation};
 

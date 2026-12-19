@@ -493,6 +493,11 @@ typedef struct {
     XmipStatus (*declared)(void *state, XmipSlice *out);
     XmipStatus (*advance)(void *state, XmipSlice turn,
                           uint8_t *out, size_t cap, size_t *out_len);
+    /* Trait 1.1: read-only completion model, not merely a next timer.
+     * OK writes a UTC Unix-nanosecond expectation; NOT_FOUND means unknown.
+     * Requires the same availability/scheduling assumptions as execution. */
+    XmipStatus (*expected_completion)(void *state, XmipSlice instance,
+                                     int64_t now_unix_nanos, int64_t *out_unix_nanos);
 } XmipWorkProcessVtable;
 
 /* ===================================================================== */

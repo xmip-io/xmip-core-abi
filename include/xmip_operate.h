@@ -744,6 +744,21 @@ typedef struct {
     XmipStr     evidence;
 } XmipTopologyLink;
 
+/* In link-array order. Unavailable measurements have their has_* flag clear. */
+typedef struct XmipLinkTraffic {
+    uint8_t journeys; /* volume and rate count actual Journeys */
+    uint8_t has_bytes;
+    uint8_t has_rate;
+    uint8_t has_journey_rate;
+    uint8_t streams;
+    uint8_t has_stream_rate;
+    uint64_t payload_bytes;
+    double payload_rate; /* bytes per second over the publisher's window */
+} XmipLinkTraffic;
+typedef XmipStatus (*XmipPublicationLinkTrafficFn)(const XmipPublication *publication,
+    XmipLinkTraffic *out, size_t cap, size_t *out_len);
+#define XMIP_PUBLICATION_LINK_TRAFFIC_ENTRYPOINT "xmip_publication_link_traffic_v1"
+
 /*
  * Read a publication's text. XMIP_OK and *out a handle; XMIP_E_INVALID, *out
  * NULL, when the text is not a publication, with the reader's report written
@@ -819,7 +834,7 @@ typedef XmipStatus (*XmipPublicationFromToFn)(const XmipPublication *publication
  * cluster's nodes stand by the roles they declare and the order of
  * [storage] nodes: TX-Parties, receiving, Storage, sending, RX-Parties left
  * to right, the operation band on top, work processing over Storage,
- * standbys below their primary, a node serving more than one stage in the
+ * stores in configured order, a node serving more than one stage in the
  * combined lane of its own below; inside a node
  * its stages in path order. Never by traffic, never by a name. x and y run
  * from 0 to 1, left to right and top to bottom; a surface scales them to its
@@ -1127,6 +1142,10 @@ typedef XmipStatus (*XmipDesignFn)(XmipStr input, XmipStr argument,
                                    uint8_t *out, size_t cap, size_t *out_len);
 
 #define XMIP_CLUSTER_VIEWS_ENTRYPOINT    "xmip_cluster_views_v1"
+#define XMIP_CLUSTER_TOPOLOGY_ENTRYPOINT "xmip_cluster_topology_v1"
+/* Cluster text plus JSON {file, observed}; observed is optional publication TOML.
+ * Configured topology uses supplied live Storage standing for failover projection.
+ * Uses this section's XmipDesignFn contract; performs no live node reads. */
 #define XMIP_FILTER_STRUCTURE_ENTRYPOINT "xmip_filter_structure_v1"
 #define XMIP_FILTER_TEXT_ENTRYPOINT      "xmip_filter_text_v1"
 #define XMIP_CLUSTER_EDIT_ENTRYPOINT     "xmip_cluster_edit_v1"
@@ -2957,6 +2976,11 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                and "failure".
  *   xmip_surface_secrets_v1      input the node: {"secrets":[{"name","kind",
  *                                "set_unix_nanos","set_by"}]}, never a value.
+ *   xmip_surface_audit_v1        input [[key,value],...], section 9's audit
+ *                                page from the selected connection. The
+ *                                server confines reads to its declared
+ *                                cluster and requires Operator permission.
+ *                                No file path or other cluster is accepted.
  *   xmip_surface_set_secret_v1   input {"node","name","kind"}, the value the
  *                                argument: {"applied","result"}.
  *
@@ -3054,6 +3078,7 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 #define XMIP_SURFACE_CONTROL_ENTRYPOINT        "xmip_surface_control_v1"
 #define XMIP_SURFACE_FAILED_ENTRYPOINT         "xmip_surface_failed_v1"
 #define XMIP_SURFACE_SECRETS_ENTRYPOINT        "xmip_surface_secrets_v1"
+#define XMIP_SURFACE_AUDIT_ENTRYPOINT          "xmip_surface_audit_v1"
 #define XMIP_SURFACE_SET_SECRET_ENTRYPOINT     "xmip_surface_set_secret_v1"
 #define XMIP_SURFACE_DECIDED_ENTRYPOINT        "xmip_surface_decided_v1"
 #define XMIP_SURFACE_NAMED_ENTRYPOINT          "xmip_surface_named_v1"
@@ -3133,13 +3158,15 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                           "stages","named","origin"}, named its Node
  *                           capabilities in one phrase.
  *   xmip_cluster_said_v1    {"name","short_name","file"} in, any left out
- *                           empty; out {"shown","title"}: the short name the
+ *                           empty; out {"shown","title","selection_title"}: the short name the
  *                           cluster's file declares, else its name, and the
  *                           tooltip beside it, the file's name, the short name
  *                           where it is not the cluster's name, the cluster's
  *                           name and the file, a middle dot between spaces
  *                           between each (operate::surface::cluster_named;
  *                           ADR-0028, amendments 2026-11-28).
+ *                           selection_title is Cluster followed by the configuration
+ *                           filename, including its extension; unknown is stated explicitly.
  *
  * A node's nouns listed:
  *   xmip_list_query_v1     XMIP_LIST_*, the list as its section's JSON
@@ -3195,6 +3222,9 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 
 #define XMIP_TEXT_VALUE         0
 #define XMIP_TEXT_TO_THE_SECOND 1
+#define XMIP_TEXT_RATE          2 /* count/s or counted-word:count/s; adaptive ms..yr */
+#define XMIP_TEXT_BYTE_SIZE     3 /* decimal B, KB, MB, GB, TB, PB, EB */
+#define XMIP_TEXT_BYTE_RATE     4 /* bytes/s, calculated size and time units */
 
 #define XMIP_LIST_SUBSCRIPTIONS       0
 #define XMIP_LIST_EVENT_SUBSCRIPTIONS 1
@@ -3301,6 +3331,7 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  *
  *   {"work_process_instances":[{"node","kind","kind_name","work_process",
  *     "port","uri","uri_steps":[{"kind","shown","uri","title"}],
+ *     "lifecycle",
  *     "failed_count",
  *     "failed":[{"journey","sequence","reason"}],
  *     "instances":[{"instance","uri","uri_steps","state",
@@ -3313,7 +3344,34 @@ typedef XmipStatus (*XmipListColumnsFn)(int32_t list, XmipStr *out, size_t cap,
  *                            "said","uri"}],
  *                   "path_shown","path_title","updated_unix_nanos",
  *                   "started_unix_nanos","stopped_unix_nanos",
- *                   "duration_nanos","duration"}]}]}
+ *                   "duration_nanos","duration"}]}],"lifecycle":{...}}
+ *
+ * Since 2026-12-17 each Work Process list may carry lifecycle facts:
+ * definition identity, observation and capture times, coverage, active/running/
+ * waiting/suspended/dismissed counts, and historical completion periods with
+ * count, timed sample size, elapsed mean and observed range. These are durable
+ * full-population facts, independent of the recent Instance window. Null means
+ * not published; incomplete coverage is not a known zero. Calendar periods
+ * predating capture say "At least" for the recorded lower bound. Completion
+ * and stopped-state timestamps use Storage's Instance write, including the
+ * finishing turn, rather than the earlier Message timestamp.
+ * The top-level lifecycle is process_monitor's shared presentation: labels
+ * (the native heading, description, history/choice/help/empty text and metric
+ * labels), active,
+ * active_title, periods [{period,label,completed,title}] and definitions
+ * [{name,active,standing,title,outlook,outlook_title,history:
+ * [{period,completed,mean,range,title}]}]. Section 28.3's Instance query also
+ * returns this presentation for its selected Definitions. Replica populations
+ * are alternatives, never added. No history period is selected implicitly.
+ * Completion history survives cleanup of detailed Instance bodies. A next timer
+ * is not a completion estimate, and unsupported predictions say unavailable.
+ * Since 2026-12-18 top-level process_populations contain {node,cluster,
+ * work_process,lifecycle}: independent Storage/monitoring observations filtered
+ * to the selected configuration, without inventing execution-host Instance rows.
+ * Instance expected_completion_unix_nanos is optional and supported only by the
+ * current unit's remaining-path model, initially terminal timers. It assumes
+ * available execution and Storage and is withdrawn while execution is paused.
+ * Recent windows limit forecast coverage; the native outlook states this.
  *
  * node is the scope of the node that runs the Definition; kind
  * work-process, receive-location or send-location, and kind_name that as a

@@ -42,6 +42,8 @@ pub const CONTROL_ENTRYPOINT: &str = "xmip_surface_control_v1";
 pub const FAILED_ENTRYPOINT: &str = "xmip_surface_failed_v1";
 /// `xmip_surface_secrets_v1`: the secrets a node keeps.
 pub const SECRETS_ENTRYPOINT: &str = "xmip_surface_secrets_v1";
+/// `xmip_surface_audit_v1`: the selected connection's cluster audit.
+pub const AUDIT_ENTRYPOINT: &str = "xmip_surface_audit_v1";
 /// `xmip_surface_set_secret_v1`: a secret set through a node.
 pub const SET_SECRET_ENTRYPOINT: &str = "xmip_surface_set_secret_v1";
 /// `xmip_surface_decided_v1`: the surface a line and a document choose.
@@ -167,6 +169,7 @@ mod tests {
             ("CONTROL", CONTROL_ENTRYPOINT),
             ("FAILED", FAILED_ENTRYPOINT),
             ("SECRETS", SECRETS_ENTRYPOINT),
+            ("AUDIT", AUDIT_ENTRYPOINT),
             ("SET_SECRET", SET_SECRET_ENTRYPOINT),
             ("DECIDED", DECIDED_ENTRYPOINT),
             ("NAMED", NAMED_ENTRYPOINT),

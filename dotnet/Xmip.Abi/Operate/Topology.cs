@@ -112,8 +112,7 @@ public enum TopologyBand
     /// <summary>A node serving more than one stage: the combined lane, of its
     /// own below the path.</summary>
     Combined = 2,
-    /// <summary>Xmip Storage, at the bottom: the primary first, its standbys
-    /// to its right.</summary>
+    /// <summary>Xmip Storage in configured order below the cluster.</summary>
     Storage = 3,
     /// <summary>Inside a node or a stage: what a drill shows.</summary>
     Inside = 4,

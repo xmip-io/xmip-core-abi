@@ -103,6 +103,12 @@ pub mod text {
     pub const VALUE: i32 = 0;
     /// An RFC 3339 time without its fractional seconds.
     pub const TO_THE_SECOND: i32 = 1;
+    /// A count per second, displayed with its calculated time unit.
+    pub const RATE: i32 = 2;
+    /// Payload bytes in decimal size units.
+    pub const BYTE_SIZE: i32 = 3;
+    /// Payload bytes per second with calculated size and time units.
+    pub const BYTE_RATE: i32 = 4;
 }
 
 /// A noun's list.
@@ -315,6 +321,9 @@ mod tests {
             ("XMIP_SENTENCE_NOTHING_MEASURED", sentence::NOTHING_MEASURED),
             ("XMIP_TEXT_VALUE", text::VALUE),
             ("XMIP_TEXT_TO_THE_SECOND", text::TO_THE_SECOND),
+            ("XMIP_TEXT_RATE", text::RATE),
+            ("XMIP_TEXT_BYTE_SIZE", text::BYTE_SIZE),
+            ("XMIP_TEXT_BYTE_RATE", text::BYTE_RATE),
             ("XMIP_LIST_SUBSCRIPTIONS", list::SUBSCRIPTIONS),
             ("XMIP_LIST_EVENT_SUBSCRIPTIONS", list::EVENT_SUBSCRIPTIONS),
             ("XMIP_LIST_DEAD_MESSAGES", list::DEAD_MESSAGES),

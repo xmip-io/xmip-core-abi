@@ -50,6 +50,9 @@ public static partial class OperateAbi
     /// <summary>The secrets a node keeps, never a value.</summary>
     public const string SurfaceSecretsEntrypoint = "xmip_surface_secrets_v1";
 
+    /// <summary>The connected cluster's audit, under its Operator permission.</summary>
+    public const string SurfaceAuditEntrypoint = "xmip_surface_audit_v1";
+
     /// <summary>A secret set through a node.</summary>
     public const string SurfaceSetSecretEntrypoint = "xmip_surface_set_secret_v1";
 
