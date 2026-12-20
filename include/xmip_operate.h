@@ -184,7 +184,14 @@ typedef enum {
     XMIP_COUNTED_ROOM_BYTES      = 16,
     XMIP_COUNTED_LATENCY_US      = 17,
     XMIP_COUNTED_STORED_BYTES    = 18,
-    XMIP_COUNTED_GROWTH_BYTES_PER_HOUR = 19
+    XMIP_COUNTED_GROWTH_BYTES_PER_HOUR = 19,
+    /* Cumulative repeated Send passes and the ones accepted by a destination. */
+    XMIP_COUNTED_RETRY_ATTEMPTS = 20,
+    XMIP_COUNTED_RETRY_SUCCESSES = 21,
+    /* Longest current retry backoff age, absent if unknown. */
+    XMIP_COUNTED_RETRY_OLDEST_MS = 22,
+    /* Unix nanoseconds. Compare at the publishing node before summing deltas. */
+    XMIP_COUNTED_PUBLISHER_STARTED_NS = 23
 } XmipCounted;
 
 /*

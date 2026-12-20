@@ -99,6 +99,14 @@ pub mod counted {
     pub const STORED_BYTES: i32 = 18;
     /// `XMIP_COUNTED_GROWTH_BYTES_PER_HOUR`: how fast those bytes grew since the node started.
     pub const GROWTH_BYTES_PER_HOUR: i32 = 19;
+    /// Send passes actually retried after a previous attempt.
+    pub const RETRY_ATTEMPTS: i32 = 20;
+    /// Retried send passes that delivered the Message.
+    pub const RETRY_SUCCESSES: i32 = 21;
+    /// Age in milliseconds of the oldest known pending retry.
+    pub const RETRY_OLDEST_MS: i32 = 22;
+    /// Unix time in nanoseconds when the node started its counters.
+    pub const PUBLISHER_STARTED_NS: i32 = 23;
 }
 
 // The typed `Health` and `Counted` enums live in `xmip-core-observe`, which owns

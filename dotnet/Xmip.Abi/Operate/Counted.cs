@@ -78,4 +78,16 @@ public enum Counted
     /// <summary>How fast what the node's own Xmip Storage keeps grew since
     /// the node started, in bytes an hour.</summary>
     GrowthBytesPerHour = 19,
+
+    /// <summary>Send passes actually retried after a previous attempt.</summary>
+    RetryAttempts = 20,
+
+    /// <summary>Retried send passes that delivered the Message.</summary>
+    RetrySuccesses = 21,
+
+    /// <summary>Age in milliseconds of the oldest known pending retry.</summary>
+    RetryOldestMs = 22,
+
+    /// <summary>Unix time in nanoseconds when the node started its counters.</summary>
+    PublisherStartedNs = 23,
 }
