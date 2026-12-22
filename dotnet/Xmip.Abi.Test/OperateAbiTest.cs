@@ -74,6 +74,7 @@ public sealed class OperateAbiTest
     [InlineData("XMIP_AUDIT_READ_ENTRYPOINT", OperateAbi.AuditReadEntrypoint)]
     [InlineData("XMIP_EVENT_SOURCE", OperateAbi.EventSource)]
     [InlineData("XMIP_EVENT_SOURCE_UNREGISTERED", OperateAbi.EventSourceUnregistered)]
+    [InlineData("XMIP_INTEGRATION_ENTRYPOINT", OperateAbi.IntegrationEntrypoint)]
     [InlineData("XMIP_CLUSTER_VIEWS_ENTRYPOINT", OperateAbi.ClusterViewsEntrypoint)]
     [InlineData("XMIP_FILTER_STRUCTURE_ENTRYPOINT", OperateAbi.FilterStructureEntrypoint)]
     [InlineData("XMIP_FILTER_TEXT_ENTRYPOINT", OperateAbi.FilterTextEntrypoint)]

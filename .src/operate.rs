@@ -393,6 +393,10 @@ mod tests {
             ("XMIP_START_ENTRYPOINT", XMIP_START_ENTRYPOINT),
             ("XMIP_VALIDATE_ENTRYPOINT", XMIP_VALIDATE_ENTRYPOINT),
             (
+                "XMIP_INTEGRATION_ENTRYPOINT",
+                design::INTEGRATION_ENTRYPOINT,
+            ),
+            (
                 "XMIP_CLUSTER_VIEWS_ENTRYPOINT",
                 design::CLUSTER_VIEWS_ENTRYPOINT,
             ),

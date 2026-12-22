@@ -117,6 +117,9 @@ public static partial class OperateAbi
     /// section 10, forwarded to <c>configure::views::Views::of</c>.</summary>
     public const string ClusterViewsEntrypoint = "xmip_cluster_views_v1";
 
+    /// <summary>Stage an Integration design, section 10.</summary>
+    public const string IntegrationEntrypoint = "xmip_integration_v1";
+
     /// <summary>A cluster's static configured topology as a publication.</summary>
     public const string ClusterTopologyEntrypoint = "xmip_cluster_topology_v1";
 

@@ -1148,6 +1148,10 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
 typedef XmipStatus (*XmipDesignFn)(XmipStr input, XmipStr argument,
                                    uint8_t *out, size_t cap, size_t *out_len);
 
+/* XmipDesignFn: cluster TOML and a JSON request. The action is list (JSON
+ * names), export (name), bindings (package), or import (package and optional
+ * bindings and values). Documents are TOML text. No filesystem access. */
+#define XMIP_INTEGRATION_ENTRYPOINT "xmip_integration_v1"
 #define XMIP_CLUSTER_VIEWS_ENTRYPOINT    "xmip_cluster_views_v1"
 #define XMIP_CLUSTER_TOPOLOGY_ENTRYPOINT "xmip_cluster_topology_v1"
 /* Cluster text plus JSON {file, observed}; observed is optional publication TOML.
