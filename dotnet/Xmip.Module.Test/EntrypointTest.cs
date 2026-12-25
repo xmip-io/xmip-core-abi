@@ -55,6 +55,17 @@ public sealed class EntrypointTest
             Assert.Equal((int)XmipStatus.Malformed, refused);
             Assert.Equal("the content says refuse", handle.LastError(handle.State).Read());
 
+            XmipModuleHandle shared = handle;
+            XmipStr borrowed = handle.LastError(handle.State);
+            Thread other = new(() =>
+            {
+                _ = Opened(shared, "{}", out _);
+            });
+            other.Start();
+            other.Join();
+            Assert.Equal("the content says refuse", handle.LastError(handle.State).Read());
+            Assert.Equal("the content says refuse", borrowed.Read());
+
             table->Release(handle.State, step);
 
             _ = Opened(handle, """{"property":""}""", out int empty);

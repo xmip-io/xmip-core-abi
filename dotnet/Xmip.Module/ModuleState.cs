@@ -16,7 +16,7 @@ internal sealed class ModuleState : IDisposable
     private readonly XmipStr _name;
     private readonly XmipStr _capability;
     private readonly XmipPromoteVtable* _table;
-    private readonly Lock _gate = new();
+    private readonly ThreadLocal<XmipStr> _errors = new(trackAllValues: true);
 
     private ModuleState(PromoteUnit unit, XmipPromoteVtable table)
     {
@@ -38,8 +38,8 @@ internal sealed class ModuleState : IDisposable
     internal PromoteUnit Unit { get; }
 
     /// <summary>What <c>last_error</c> lends: valid until the next failing
-    /// call on this instance.</summary>
-    internal XmipStr LastError { get; private set; }
+    /// call on this thread and instance.</summary>
+    internal XmipStr LastError => _errors.Value;
 
     /// <summary>A new instance serving <paramref name="unit"/> through
     /// <paramref name="table"/>.</summary>
@@ -96,11 +96,9 @@ internal sealed class ModuleState : IDisposable
     /// is let go.</summary>
     internal void Fail(string why)
     {
-        lock (_gate)
-        {
-            Free(LastError);
-            LastError = Native(why);
-        }
+        XmipStr previous = _errors.Value;
+        _errors.Value = Native(why);
+        Free(previous);
     }
 
     /// <summary>Let everything go: the table, the strings, the instance.</summary>
@@ -114,7 +112,12 @@ internal sealed class ModuleState : IDisposable
 
         Free(_name);
         Free(_capability);
-        Free(LastError);
+        foreach (XmipStr error in _errors.Values)
+        {
+            Free(error);
+        }
+
+        _errors.Dispose();
     }
 
     // Encoded straight into memory of its own, which the node never frees:
