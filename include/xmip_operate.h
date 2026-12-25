@@ -1887,16 +1887,16 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * boundary, what it posts and the acts on the nodes this process runs, on
  * an operate listener bound at listen, host:port, presenting certificate
  * with key and taking a surface only where its certificate reaches
- * anchors; each proven caller holds the role of the list naming it -
- * observers, operators, developers, one name a line, as a node's [operate]
- * lists them (ADR-0009, amendment 2026-11-07) - and a caller no list names
- * holds none (section 18). Every act is audited as program. XMIP_OK;
+ * anchors. Installed hosts pin XMIP_HOSTED_CLUSTER to the full cluster
+ * name and recheck directory membership on use. Only explicit Test or
+ * Development without a directory uses observers, operators, developers
+ * (one name per line). Every act is audited as program. XMIP_OK;
  * XMIP_E_INVALID with why in report for a name two lists name; XMIP_E_IO
  * with why in report where it could not listen; XMIP_E_MALFORMED when a
  * string is not UTF-8.
  * xmip_operate_serve_local_v2 serves the same on this machine's local
  * endpoint called local, each caller the account its process runs as,
- * named by the lists as the operating system names it; the plain text
+ * named by the operating system under the same policy. The plain text
  * inside the machine is audited where it is made (ADR-0063 clause 1). A
  * node that xmip-service runs serves from its configuration's [operate]
  * instead.
