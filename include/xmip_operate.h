@@ -1990,7 +1990,7 @@ typedef void (*XmipOperateServeStopFn)(XmipServed *served);
  * (ADR-0009, amendments 2026-10-03 and 2026-10-06).
  *
  * A role crosses as an int, least first: 0 Observer, 1 Operator, 2
- * Developer - a person's security role, not a node's roles of section 7.
+ * Developer, 3 Administrator - a person's security role, not a node's roles of section 7.
  * xmip_security_role_named_v1 names the role a word names, without regard
  * to case, Observer for any other word, so a misconfiguration grants
  * nothing. xmip_security_role_words_v1 writes what a role is called and
@@ -2031,6 +2031,10 @@ typedef void (*XmipOperateServeStopFn)(XmipServed *served);
  * Pure, as section 7: no object handle, any thread. Optional symbols;
  * XMIP_OPERATE_VERSION is unchanged.
  */
+/* Effective grant from an installed snapshot. Empty cluster asks directory-only.
+ * XMIP_E_AUTH for no grant or expired proof. Output is valid only on success. */
+typedef XmipStatus (*XmipDirectoryRoleFn)(uint64_t caller, XmipStr cluster, int32_t *out);
+#define XMIP_DIRECTORY_ROLE_ENTRYPOINT "xmip_directory_role_v1"
 typedef XmipStatus (*XmipSecurityRoleNamedFn)(XmipStr word, int32_t *out);
 typedef XmipStatus (*XmipSecurityRoleWordsFn)(int32_t role, XmipStr *out_word,
                                               XmipStr *out_description);
@@ -2434,7 +2438,7 @@ typedef XmipStatus (*XmipAuthorityFn)(XmipStr act, XmipStr arguments, uint8_t *o
  * connection proves - or, for caller, the caller this process holds by it,
  * relayed as section 17's xmip_remote_act_v1 says; 0 for this side. The value crosses inside the operate listener's TLS,
  * or on the local endpoint the operating system guards, and is never said
- * back. The node admits the act by the role it grants that identity
+ * back. The node requires Administrator in the applicable scope
  * (section 18) and audits it with the name, never the value. A secret of
  * the same name is replaced and keeps its identifier. XMIP_OK set;
  * XMIP_E_AUTH refused by role; XMIP_E_NOT_FOUND refused by the node -
@@ -2448,7 +2452,8 @@ typedef XmipStatus (*XmipAuthorityFn)(XmipStr act, XmipStr arguments, uint8_t *o
  *
  *   {"secrets":[{"name","kind","set_unix_nanos","set_by"}]}
  *
- * never a value, to an Operator and up, caller as xmip_secret_v1 takes it. XMIP_OK; XMIP_E_TRUNCATED where it
+ * never a value, to Observer and up. Caller as xmip_secret_v1 takes it.
+ * XMIP_OK; XMIP_E_TRUNCATED where it
  * did not fit; XMIP_E_AUTH refused by role; XMIP_E_NOT_FOUND no such node, XMIP_E_IO Xmip Storage did not answer,
  * XMIP_E_UNAVAILABLE the node did not answer, each with why in out.
  *

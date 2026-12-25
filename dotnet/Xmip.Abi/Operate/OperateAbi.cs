@@ -310,6 +310,9 @@ public static partial class OperateAbi
     public const string OperateServeStopEntrypoint = "xmip_operate_serve_stop_v1";
 
     /// <summary>The security role a word names: section 18 (ADR-0009).</summary>
+    public const string DirectoryRoleEntrypoint = "xmip_directory_role_v1";
+
+    /// <summary>A role by its name.</summary>
     public const string SecurityRoleNamedEntrypoint = "xmip_security_role_named_v1";
 
     /// <summary>What a security role is called and may do: section 18.</summary>
