@@ -14,4 +14,8 @@ public enum Acted
 
     /// <summary><c>XMIP_ACTED_REFUSED</c>.</summary>
     Refused = 2,
+
+    /// <summary><c>XMIP_ACTED_UNCERTAIN</c>: it may have been done, and the
+    /// object's state is checked before it is asked again.</summary>
+    Uncertain = 3,
 }

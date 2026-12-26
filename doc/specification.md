@@ -508,7 +508,9 @@ place moves it: section 8's bands and columns, renumbered for the Reference
 Environment's map on 2026-12-05, made it 2, so a surface built against 1 is
 refused by a library of 2 at `xmip_operate_v1`, and the other way, rather
 than drawing a band or a column as another (the estate code review,
-2026-12-06). Before the first release the change is made in place and
+2026-12-06). What came of an act gained `XMIP_ACTED_UNCERTAIN` on 2026-12-25,
+an act that may have been done, and made it 3: a surface built against 2
+would have said such an act was refused. Before the first release the change is made in place and
 nothing keeps the old numbers.
 
 Its shape is the opposite of this one's. A Module implements a table Xmip

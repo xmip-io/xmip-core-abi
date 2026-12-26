@@ -75,6 +75,8 @@ pub mod phrase {
     pub const NO_AUDIT_DIRECTORY: i32 = 1;
     /// What the process stage says where it holds Subscriptions alone.
     pub const NO_WORK_PROCESS: i32 = 2;
+    /// What an operator does about an act that may have been done.
+    pub const UNCERTAIN_ACT: i32 = 3;
 }
 
 /// What came of an act.
@@ -85,6 +87,9 @@ pub mod outcome {
     pub const ASKED: i32 = 1;
     /// `XMIP_ACTED_REFUSED`: the export answered any other status.
     pub const REFUSED: i32 = 2;
+    /// `XMIP_ACTED_UNCERTAIN`: the export answered `TRUNCATED`; the act may
+    /// have been done.
+    pub const UNCERTAIN: i32 = 3;
 }
 
 /// The sentences about a scope on a surface.
@@ -313,9 +318,11 @@ mod tests {
             ("XMIP_PHRASE_NOTHING_RECORDED", phrase::NOTHING_RECORDED),
             ("XMIP_PHRASE_NO_AUDIT_DIRECTORY", phrase::NO_AUDIT_DIRECTORY),
             ("XMIP_PHRASE_NO_WORK_PROCESS", phrase::NO_WORK_PROCESS),
+            ("XMIP_PHRASE_UNCERTAIN_ACT", phrase::UNCERTAIN_ACT),
             ("XMIP_ACTED_TAKEN", outcome::TAKEN),
             ("XMIP_ACTED_ASKED", outcome::ASKED),
             ("XMIP_ACTED_REFUSED", outcome::REFUSED),
+            ("XMIP_ACTED_UNCERTAIN", outcome::UNCERTAIN),
             ("XMIP_SENTENCE_NOTHING_AT", sentence::NOTHING_AT),
             ("XMIP_SENTENCE_NOTHING_BENEATH", sentence::NOTHING_BENEATH),
             ("XMIP_SENTENCE_NOTHING_MEASURED", sentence::NOTHING_MEASURED),

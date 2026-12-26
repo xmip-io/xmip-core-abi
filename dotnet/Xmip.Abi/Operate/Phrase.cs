@@ -14,4 +14,7 @@ public enum Phrase
 
     /// <summary><c>XMIP_PHRASE_NO_WORK_PROCESS</c>.</summary>
     NoWorkProcess = 2,
+
+    /// <summary><c>XMIP_PHRASE_UNCERTAIN_ACT</c>.</summary>
+    UncertainAct = 3,
 }

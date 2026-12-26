@@ -40,11 +40,13 @@ extern "C" {
  * 2 since 2026-12-06: section 8's bands and columns were renumbered in place
  * (ADR-0052, amendment 2026-12-05), so a surface built against 1 and a
  * library of 2, or the other way, are refused at xmip_operate_v1 rather than
- * one reading a band or a column as another. Before the first release a
+ * one reading a band or a column as another. 3 since 2026-12-25: what came
+ * of an act gained XMIP_ACTED_UNCERTAIN (section 28.3), which a surface built
+ * against 2 would read as refused. Before the first release a
  * change is made in place and the version moves with it; nothing is kept for
  * the old numbers.
  */
-#define XMIP_OPERATE_VERSION       2u
+#define XMIP_OPERATE_VERSION       3u
 #define XMIP_OPERATE_ENTRYPOINT    "xmip_operate_v1"
 #define XMIP_WAIT_CHANGE_ENTRYPOINT "xmip_wait_change_v1"
 
@@ -1061,8 +1063,8 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
  * (ADR-0064, amendment 2026-10-03). The designer holds no rule: its language
  * server asks here, and each export is a thin forwarder into
  * xmip-core-configure, where the file, its views, a Xmip Application's
- * routes, its filters, every edit and the one slicing are read. The
- * Operation Desktop's Configure page asks the same (ADR-0031,
+ * routes, its filters, every edit and the one slicing are read. The GUI
+ * asks the same to show the file and to edit its Parties (ADR-0031,
  * amendment 2026-10-05: only cluster.xmip is edited, and saving
  * it slices it for each node, signed, amendment 2026-11-06). Pure like
  * section 7, but xmip_cluster_signed_slice_v1: no handle, any thread,
@@ -1875,8 +1877,12 @@ typedef XmipStatus (*XmipPublicationFailedMessagesFn)(const XmipPublication *pub
  * - not a failure; XMIP_E_AUTH refused by role; XMIP_E_NOT_FOUND refused by
  * the node or the door, opening REFUSED; XMIP_E_INVALID no action Xmip
  * declares; XMIP_E_IO, opening FAILED, Xmip Storage did not answer and
- * nothing changed. XMIP_E_UNAVAILABLE, the reason in out, the node did not
- * answer; XMIP_E_MALFORMED, why in out, for objects that do not read.
+ * nothing changed; XMIP_E_TRUNCATED uncertain: sent, and the node lost
+ * before it answered, so it may have been done - never sent again by this
+ * library, and the object's state is checked before it is asked again.
+ * XMIP_E_UNAVAILABLE, the reason in out, the node was not reached and
+ * nothing was done; XMIP_E_MALFORMED, why in out, for objects that do not
+ * read.
  *
  * xmip_remote_end_v1 ends the follow and wakes every wait, from any
  * thread, while a call may still be in flight on another; a binding asks
@@ -2444,8 +2450,10 @@ typedef XmipStatus (*XmipAuthorityFn)(XmipStr act, XmipStr arguments, uint8_t *o
  * XMIP_E_AUTH refused by role; XMIP_E_NOT_FOUND refused by the node -
  * no such node, a name or a kind that is none, a value not of its kind -
  * opening REFUSED; XMIP_E_IO, opening FAILED, Xmip Storage did not take
- * it; XMIP_E_UNAVAILABLE the node did not answer; XMIP_E_MALFORMED a
- * string not UTF-8. The sentence in said.
+ * it; XMIP_E_TRUNCATED uncertain: sent, and the node lost before it
+ * answered, so it may have been set; XMIP_E_UNAVAILABLE the node was not
+ * reached and nothing was set; XMIP_E_MALFORMED a string not UTF-8. The
+ * sentence in said.
  *
  * xmip_secrets_v1 lists the secrets the node at node keeps, as JSON in
  * out, its true length in out_len whether or not it fit:
@@ -2998,7 +3006,8 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                cluster and requires Operator permission.
  *                                No file path or other cluster is accepted.
  *   xmip_surface_set_secret_v1   input {"node","name","kind"}, the value the
- *                                argument: {"applied","result"}.
+ *                                argument: {"applied","outcome","result"},
+ *                                outcome XMIP_ACTED_* (28.3).
  *
  * Read and followed:
  *   xmip_surface_answers_v1      whether it answers now - a node that does,
@@ -3119,12 +3128,15 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  * Static words, lent for the life of the library:
  *   xmip_phrase_v1         a phrase, XMIP_PHRASE_*: a row with no health
  *                          recorded, why a program that states no audit
- *                          directory has none to read, and what the process
- *                          stage says where it holds Subscriptions alone.
- *                          XMIP_E_INVALID for another.
+ *                          directory has none to read, what the process
+ *                          stage says where it holds Subscriptions alone,
+ *                          and what an operator does about an act that may
+ *                          have been done. XMIP_E_INVALID for another.
  *   xmip_act_outcome_v1    what came of an act whose export answered a
- *                          status: XMIP_OK taken, XMIP_E_AGAIN asked, any
- *                          other refused (XMIP_ACTED_*), and its word.
+ *                          status: XMIP_OK taken, XMIP_E_AGAIN asked,
+ *                          XMIP_E_TRUNCATED uncertain - it may have been
+ *                          done - any other refused (XMIP_ACTED_*), and its
+ *                          word.
  *   xmip_status_meaning_v1 what a status code means: whether the header
  *                          defines it, its name ("unknown" where it does
  *                          not), one line of English, retryable, terminal.
@@ -3138,7 +3150,8 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  * XMIP_E_INVALID with why where a number names nothing:
  *   xmip_sentence_v1       XMIP_SENTENCE_*: "Nothing at <scope> (<source>).",
  *                          beneath, measured at.
- *   xmip_act_said_v1       "OK. ", "ASKED. " or "REFUSED: " and the result.
+ *   xmip_act_said_v1       "OK. ", "ASKED. ", "REFUSED: " or "UNCERTAIN: "
+ *                          and the result.
  *   xmip_age_v1            how long before now observed was, both Unix
  *                          nanoseconds: "12s ago", "3m ago", "2h ago".
  *   xmip_figure_v1         a figure with its thousands grouped, "1,234", or
@@ -3227,10 +3240,12 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 #define XMIP_PHRASE_NOTHING_RECORDED   0
 #define XMIP_PHRASE_NO_AUDIT_DIRECTORY 1
 #define XMIP_PHRASE_NO_WORK_PROCESS    2
+#define XMIP_PHRASE_UNCERTAIN_ACT      3
 
 #define XMIP_ACTED_TAKEN     0
 #define XMIP_ACTED_ASKED     1
 #define XMIP_ACTED_REFUSED   2
+#define XMIP_ACTED_UNCERTAIN 3
 
 #define XMIP_SENTENCE_NOTHING_AT       0
 #define XMIP_SENTENCE_NOTHING_BENEATH  1
