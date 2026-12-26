@@ -3134,9 +3134,9 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
  *                          have been done. XMIP_E_INVALID for another.
  *   xmip_act_outcome_v1    what came of an act whose export answered a
  *                          status: XMIP_OK taken, XMIP_E_AGAIN asked,
- *                          XMIP_E_TRUNCATED uncertain - it may have been
- *                          done - any other refused (XMIP_ACTED_*), and its
- *                          word.
+ *                          XMIP_E_TRUNCATED and XMIP_E_PANIC uncertain - it
+ *                          may have been done - any other refused
+ *                          (XMIP_ACTED_*), and its word.
  *   xmip_status_meaning_v1 what a status code means: whether the header
  *                          defines it, its name ("unknown" where it does
  *                          not), one line of English, retryable, terminal.
