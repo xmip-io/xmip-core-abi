@@ -2701,7 +2701,7 @@ typedef XmipStatus (*XmipModuleProbeFn)(XmipStr library, uint8_t *out, size_t ca
 #define XMIP_MODULE_PROBE_ENTRYPOINT "xmip_module_probe_v1"
 
 /* ===================================================================== */
-/* 27. A configuration document, read, written and one key set           */
+/* 27. A configuration document, read, written, one key set and kept     */
 /* ===================================================================== */
 
 /*
@@ -2734,13 +2734,33 @@ typedef XmipStatus (*XmipModuleProbeFn)(XmipStr library, uint8_t *out, size_t ca
  * in out - text that is not TOML, in the reader's words, JSON that is not
  * the object asked for, a key on the way that holds a value; and
  * XMIP_E_MALFORMED when input or argument is not UTF-8. Pure, as section
- * 7: no handle, any thread, before, during and without a node. A remote
- * build carries them: a phone reads its own document. Optional symbols;
- * XMIP_OPERATE_VERSION is unchanged.
+ * 7: no handle, any thread, before, during and without a node.
+ *
+ * xmip_document_keep_v1 keeps a file a surface saves - a cluster.xmip, a
+ * node's slice, its authority's certificate - whole in place of what was at
+ * path, by the one writer Xmip replaces a file with: the bytes written and
+ * synced beside it, renamed over it, and its directory synced, so a reader
+ * sees the old file or the new and what is answered XMIP_OK is there after
+ * the machine stops. allowed, where it is not NULL, is asked with context
+ * once, on the calling thread, after the bytes are synced and before the
+ * rename: zero refuses them. A directory not there is made. XMIP_OK with
+ * nothing in out; otherwise the refusal in out and the file as it was:
+ * XMIP_E_AUTH where allowed said no or the file may not be written,
+ * XMIP_E_IO where it could not be, or where the directory's sync failed
+ * after the rename; XMIP_E_MALFORMED when path is not UTF-8.
+ *
+ * A remote build carries all four: a phone reads its own document. Optional
+ * symbols; XMIP_OPERATE_VERSION is unchanged.
  */
+typedef int32_t (*XmipKeepAllowedFn)(void *context);
+typedef XmipStatus (*XmipDocumentKeepFn)(XmipStr path, XmipSlice bytes,
+                                         XmipKeepAllowedFn allowed, void *context,
+                                         uint8_t *out, size_t cap, size_t *out_len);
+
 #define XMIP_DOCUMENT_READ_ENTRYPOINT  "xmip_document_read_v1"
 #define XMIP_DOCUMENT_WRITE_ENTRYPOINT "xmip_document_write_v1"
 #define XMIP_DOCUMENT_SET_ENTRYPOINT   "xmip_document_set_v1"
+#define XMIP_DOCUMENT_KEEP_ENTRYPOINT  "xmip_document_keep_v1"
 
 /* ===================================================================== */
 /* 28. The surface                                                       */
@@ -2969,7 +2989,9 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *   xmip_surface_standing_v1     {"connected","reason","gathers","declines"}:
  *                                whether its node answered when last asked
  *                                (a snapshot: whether its file is there),
- *                                why not, whether it follows its cluster's
+ *                                why not or, where it did, why what is
+ *                                published does not read (its source says it
+ *                                too), whether it follows its cluster's
  *                                gathered view, and why it declines every
  *                                act - a snapshot's words - empty where an
  *                                act is asked at a node's door, so a

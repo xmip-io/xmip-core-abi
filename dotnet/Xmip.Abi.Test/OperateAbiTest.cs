@@ -153,6 +153,7 @@ public sealed class OperateAbiTest
     [InlineData("XMIP_DOCUMENT_READ_ENTRYPOINT", OperateAbi.DocumentReadEntrypoint)]
     [InlineData("XMIP_DOCUMENT_WRITE_ENTRYPOINT", OperateAbi.DocumentWriteEntrypoint)]
     [InlineData("XMIP_DOCUMENT_SET_ENTRYPOINT", OperateAbi.DocumentSetEntrypoint)]
+    [InlineData("XMIP_DOCUMENT_KEEP_ENTRYPOINT", OperateAbi.DocumentKeepEntrypoint)]
     [InlineData("XMIP_HOST_ISSUE_ENTRYPOINT", OperateAbi.HostIssueEntrypoint)]
     [InlineData("XMIP_LISTENER_OPEN_ENTRYPOINT", OperateAbi.ListenerOpenEntrypoint)]
     [InlineData("XMIP_LISTENER_ADDRESS_ENTRYPOINT", OperateAbi.ListenerAddressEntrypoint)]

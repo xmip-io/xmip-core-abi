@@ -446,6 +446,10 @@ mod tests {
                 "XMIP_DOCUMENT_SET_ENTRYPOINT",
                 document::DOCUMENT_SET_ENTRYPOINT,
             ),
+            (
+                "XMIP_DOCUMENT_KEEP_ENTRYPOINT",
+                document::DOCUMENT_KEEP_ENTRYPOINT,
+            ),
         ] {
             let line = HEADER
                 .lines()

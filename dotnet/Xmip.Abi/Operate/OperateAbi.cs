@@ -390,4 +390,8 @@ public static partial class OperateAbi
     /// <summary>One key of a configuration document set or removed in its
     /// text, everything else as written: section 27.</summary>
     public const string DocumentSetEntrypoint = "xmip_document_set_v1";
+
+    /// <summary>A file a surface saves kept whole in place of what was there:
+    /// section 27.</summary>
+    public const string DocumentKeepEntrypoint = "xmip_document_keep_v1";
 }
