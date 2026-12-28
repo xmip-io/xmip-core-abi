@@ -37,6 +37,9 @@ public static partial class OperateAbi
     /// <summary>A surface followed, told each change.</summary>
     public const string SurfaceWaitEntrypoint = "xmip_surface_wait_v1";
 
+    /// <summary>One wait on a surface's follow ended.</summary>
+    public const string SurfaceWakeEntrypoint = "xmip_surface_wake_v1";
+
     /// <summary>An action on objects of one type, each node asked once:
     /// section 28.2 and 30.</summary>
     public const string SurfaceActEntrypoint = "xmip_surface_act_v1";

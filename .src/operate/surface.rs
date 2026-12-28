@@ -33,6 +33,8 @@ pub const ANSWERS_ENTRYPOINT: &str = "xmip_surface_answers_v1";
 pub const READ_ENTRYPOINT: &str = "xmip_surface_read_v1";
 /// `xmip_surface_wait_v1`: a surface followed, told each change.
 pub const WAIT_ENTRYPOINT: &str = "xmip_surface_wait_v1";
+/// `xmip_surface_wake_v1`: one wait on a surface's follow ended.
+pub const WAKE_ENTRYPOINT: &str = "xmip_surface_wake_v1";
 /// `xmip_surface_act_v1`: an action of a type on objects of it, each node
 /// asked once (section 30).
 pub const ACT_ENTRYPOINT: &str = "xmip_surface_act_v1";
@@ -142,6 +144,10 @@ pub type WaitFn = unsafe extern "C" fn(
     out_revision: *mut u64,
 ) -> i32;
 
+/// One wait on a surface's follow ended with nothing told: the one under
+/// way, or the next where none is.
+pub type WakeFn = unsafe extern "C" fn(surface: *const Surface) -> i32;
+
 /// The shape of the pure exports: section 10's.
 pub type SaidFn = super::design::DesignFn;
 
@@ -165,6 +171,7 @@ mod tests {
             ("PUBLISHED", PUBLISHED_ENTRYPOINT),
             ("READ", READ_ENTRYPOINT),
             ("WAIT", WAIT_ENTRYPOINT),
+            ("WAKE", WAKE_ENTRYPOINT),
             ("ACT", ACT_ENTRYPOINT),
             ("CONTROL", CONTROL_ENTRYPOINT),
             ("FAILED", FAILED_ENTRYPOINT),
@@ -197,6 +204,7 @@ mod tests {
             "XmipSurfaceAnswersFn",
             "XmipSurfaceReadFn",
             "XmipSurfaceWaitFn",
+            "XmipSurfaceWakeFn",
         ] {
             assert!(HEADER.contains(shape), "{shape}");
         }

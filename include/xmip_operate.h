@@ -3029,6 +3029,10 @@ typedef XmipStatus (*XmipFiguresSumFn)(const XmipFigures *parts, size_t len, Xmi
  *                                waiter shares, which tells once at once.
  *                                XMIP_E_CAPACITY, nothing told, when the
  *                                follow's thread could not be started.
+ *   xmip_surface_wake_v1         one wait on its follow ended with nothing
+ *                                told, from any thread: the one under way,
+ *                                or the next where none is, so none that is
+ *                                just beginning is missed.
  *
  * Pure, in section 10's shape, a refusal XMIP_E_INVALID, an input that does
  * not read as its JSON XMIP_E_MALFORMED with why:
@@ -3087,6 +3091,7 @@ typedef XmipStatus (*XmipSurfaceReadFn)(const XmipSurface *surface, uint64_t see
 typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t seen,
                                         uint32_t within, uint64_t *out_told,
                                         uint64_t *out_revision);
+typedef XmipStatus (*XmipSurfaceWakeFn)(const XmipSurface *surface);
 
 #define XMIP_SURFACE_SNAPSHOT_ENTRYPOINT       "xmip_surface_snapshot_v1"
 #define XMIP_SURFACE_LOCAL_ENTRYPOINT          "xmip_surface_local_v1"
@@ -3099,6 +3104,7 @@ typedef XmipStatus (*XmipSurfaceWaitFn)(const XmipSurface *surface, uint64_t see
 #define XMIP_SURFACE_PUBLISHED_ENTRYPOINT      "xmip_surface_published_v1"
 #define XMIP_SURFACE_READ_ENTRYPOINT           "xmip_surface_read_v1"
 #define XMIP_SURFACE_WAIT_ENTRYPOINT           "xmip_surface_wait_v1"
+#define XMIP_SURFACE_WAKE_ENTRYPOINT           "xmip_surface_wake_v1"
 #define XMIP_SURFACE_ACT_ENTRYPOINT            "xmip_surface_act_v1"
 #define XMIP_SURFACE_CONTROL_ENTRYPOINT        "xmip_surface_control_v1"
 #define XMIP_SURFACE_FAILED_ENTRYPOINT         "xmip_surface_failed_v1"
