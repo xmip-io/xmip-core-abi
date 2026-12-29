@@ -3823,7 +3823,7 @@ typedef XmipStatus (*XmipActionPreviewFn)(XmipStr input, uint8_t *out, size_t ca
  *                             given.
  *       {"paused":as listed above,
  *        "context":[{"name","value"}],"properties":[{"name","value"}],
- *        "sections":[{"name","media_type","length"}],
+ *        "sections":[{"name","media_type","encoding","length"}],
  *        "content":{"section","page","pages","base64"}}
  *
  * XMIP_OK with the answer. Else its words in out: XMIP_E_AUTH refused by
