@@ -104,7 +104,8 @@ them.
 
 `dotnet/Xmip.Module` is the module side of `xmip_module.h` in .NET, as the
 Rust crate is for Rust (ADR-0012 clause 2; ADR-0075): a developer writes a
-unit in C# — a `PromoteUnit` today, header section 14 — and publishes it with
+unit in C# — a `PromoteUnit`, header section 14, or a `PrepareUnit`,
+`DemoteUnit`, `TransformUnit` or `DebatchUnit`, section 15 — and publishes it with
 NativeAOT as a library a node opens through the C ABI exactly as it opens a
 Rust module. It exports `xmip_create_module_v1` from its own assembly
 (`Entrypoint`), and its build writes the module's `[[modules]]` entry beside

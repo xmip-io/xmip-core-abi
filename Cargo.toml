@@ -26,8 +26,9 @@ toml = "1.2.1"
 name = "conforming"
 crate-type = ["cdylib"]
 
-# The workspace's lints, whose unsafe_code is deny: the conforming module a
-# loader probes, examples/conforming.rs, lowers it with its reason, and
+# The workspace's lints, whose unsafe_code is deny: what a unit written in
+# Rust is exported through, .src/export.rs, and the conforming module a
+# loader probes, examples/conforming.rs, lower it with their reason, and
 # nothing else here may (test/Unsafe.Test.ps1).
 [lints]
 workspace = true

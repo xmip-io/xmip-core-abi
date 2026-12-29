@@ -6,7 +6,8 @@
     ABI exactly as it opens a Rust module (ADR-0075). The module side of
     include/xmip_module.h, as the abi crate is for Rust (ADR-0012 clause 2):
     the exported entrypoint and the tables (Entrypoint.cs), a plain managed
-    API per unit capability whose table the header declares (PromoteUnit),
+    API per unit capability (PromoteUnit, PrepareUnit, DemoteUnit,
+    TransformUnit, DebatchUnit),
     and the [[modules]] entry written beside the library at build
     (ModuleEntry, build/Xmip.Module.targets). The header's shapes are
     Xmip.Abi's, once; this package carries Xmip.Abi's assembly inside it

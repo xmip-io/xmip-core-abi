@@ -15,37 +15,44 @@ internal sealed class ModuleState : IDisposable
     private GCHandle<ModuleState> _self;
     private readonly XmipStr _name;
     private readonly XmipStr _capability;
-    private readonly XmipPromoteVtable* _table;
+    private readonly void* _table;
     private readonly ThreadLocal<XmipStr> _errors = new(trackAllValues: true);
 
-    private ModuleState(PromoteUnit unit, XmipPromoteVtable table)
+    private ModuleState(Unit unit, void* table)
     {
         Unit = unit;
         _name = Native(unit.Name);
         _capability = Native(unit.Capability);
-        _table = (XmipPromoteVtable*)NativeMemory.Alloc((nuint)sizeof(XmipPromoteVtable));
+        _table = table;
 
         // A typed handle is unsafe to take under the updated memory-safety
         // rules: the node holds it as a pointer until Dispose frees it.
         unsafe
         {
-            *_table = table;
             _self = new GCHandle<ModuleState>(this);
         }
     }
 
     /// <summary>The unit it serves.</summary>
-    internal PromoteUnit Unit { get; }
+    internal Unit Unit { get; }
 
     /// <summary>What <c>last_error</c> lends: valid until the next failing
     /// call on this thread and instance.</summary>
     internal XmipStr LastError => _errors.Value;
 
     /// <summary>A new instance serving <paramref name="unit"/> through
-    /// <paramref name="table"/>.</summary>
-    internal static ModuleState Of(PromoteUnit unit, XmipPromoteVtable table)
+    /// <paramref name="table"/>, the one its capability names.</summary>
+    internal static ModuleState Of<TTable>(Unit unit, TTable table)
+        where TTable : unmanaged
     {
-        return new ModuleState(unit, table);
+        TTable* kept = (TTable*)NativeMemory.Alloc((nuint)sizeof(TTable));
+
+        unsafe
+        {
+            *kept = table;
+        }
+
+        return new ModuleState(unit, kept);
     }
 
     /// <summary>The instance behind the <c>state</c> the node hands back.

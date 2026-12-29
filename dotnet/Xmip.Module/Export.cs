@@ -15,7 +15,7 @@ namespace Xmip.Module;
 /// </example>
 /// <remarks>
 /// A library holds one unit, its descriptor's standard naming it
-/// (<c>xmip_module.h</c> sections 13 and 14): a second unit is a second
+/// (<c>xmip_module.h</c> sections 13 to 15): a second unit is a second
 /// project.
 /// </remarks>
 public static class Export

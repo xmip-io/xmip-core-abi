@@ -15,6 +15,7 @@
 
 pub mod boundaries;
 pub mod descriptor;
+pub mod export;
 pub mod ffi;
 pub mod manifest;
 pub mod operate;

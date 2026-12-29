@@ -311,7 +311,7 @@ typedef XmipStatus (*XmipCreateModuleFn)(const XmipHost *host, XmipModule *out);
  * configure is called once, before start, with the artifact's TOML fragment.
  * start and stop may be called repeatedly in that order. Calls on the trait
  * itself are only legal between start and stop. This holds for every trait,
- * the units of sections 13 and 14 included: the host configures and starts a
+ * the units of sections 13 to 15 included: the host configures and starts a
  * module once as it takes it, before any call on the trait, and stops it
  * before destroy - one it asked to start, whatever start answered.
  */
@@ -543,6 +543,54 @@ typedef struct {
                           const XmipReader *content,
                           const XmipPromotionSink *sink);
 } XmipPromoteVtable;
+
+/* ===================================================================== */
+/* 15. Traits: prepare, demote, transform and debatch                    */
+/* ===================================================================== */
+
+/*
+ * A unit that reads content and writes content (ADR-0066, amendment
+ * 2026-10-22): a Preparation Step's, a Demotion's, a Transformation's or a
+ * Debatch's. The descriptor's module says which, by the capability's word -
+ * "prepare", "demote", "transform" or "debatch" - and its standard is the
+ * unit's name: a library holds one unit. All four cross as this one table.
+ *
+ * open and release are section 14's: open is called once for each step
+ * entry that calls the unit, never per Message.
+ *
+ * apply reads the content through `content` and hands what it writes to
+ * `sink`, in order. A Debatch ends each Message it splits off with
+ * `sink->part`, the last one too; the other three never call it. What
+ * `context` answers is a value of the Message's context as text, borrowed
+ * until apply returns, or XMIP_E_NOT_FOUND where the Message has none; a
+ * Preparation Step and a Debatch are asked before the Message has one, and
+ * always hear XMIP_E_NOT_FOUND. A status `sink` answers other than XMIP_OK
+ * is one apply returns. Content the unit refuses is XMIP_E_MALFORMED or
+ * XMIP_E_CONTRACT, why in last_error, which names no content. apply may be
+ * called from any thread, many at once, on one step.
+ */
+typedef struct {
+    void *ctx;
+    XmipStatus (*value)(void *ctx, XmipStr property, XmipStr *out);
+} XmipContentContext;
+
+typedef struct {
+    void *ctx;
+    XmipStatus (*write)(void *ctx, XmipSlice bytes);
+    XmipStatus (*part)(void *ctx);
+} XmipContentSink;
+
+typedef struct {
+    XmipVtableHeader header;
+
+    XmipStatus (*open)(void *state, XmipStr stage, XmipStr settings,
+                       void **out_step);
+    void       (*release)(void *state, void *step);
+    XmipStatus (*apply)(void *state, void *step,
+                        const XmipContentContext *context,
+                        const XmipReader *content,
+                        const XmipContentSink *sink);
+} XmipContentVtable;
 
 #ifdef __cplusplus
 }  /* extern "C" */

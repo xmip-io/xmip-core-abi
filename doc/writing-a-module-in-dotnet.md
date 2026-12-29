@@ -9,8 +9,9 @@ another machine reaches Xmip over its operator API instead. What the module
 compiles into itself — `Xmip.Module`, `Xmip.Abi` and what `dotnet new`
 writes — is Apache-2.0, so the module is yours to license as you choose.
 
-Built today: the Promote unit, header section 14. The other capabilities
-follow their tables in the header.
+A unit is a `PromoteUnit`, header section 14, or a `PrepareUnit`,
+`DemoteUnit`, `TransformUnit` or `DebatchUnit`, section 15. A Work Process's
+flow is compiled from its design in Rust.
 
 ## What you need
 
@@ -68,7 +69,7 @@ public sealed class OrderNumber : PromoteUnit
 ```
 
 - **`Name`** is what a step entry's `unit` names it by. Nothing reads meaning
-  from it: what the unit is called as is its class, `PromoteUnit`.
+  from it: what the unit is called as is its class, `PromoteUnit` here.
 - **`Settings`** declares what a step entry may give, written into the
   Module's manifest; the node reads a step's settings through it and fills in
   each default before the unit opens.
@@ -155,8 +156,31 @@ $env:XMIP_PROMOTE_LIBRARY = (Resolve-Path -Path Orders/bin/Release/net11.0/linux
 cargo test --package xmip-core-runtime --features dynamic-loading loaded_promotion -- --ignored
 ```
 
-What is not built yet: a node runs no step entry, so a Receive Location
-attaching a Promotion is refused as the node starts, saying this runtime
-runs no compiled unit yet; and a node's startup opens only contract and
-Work Process libraries, so it refuses a `[[modules]]` entry claiming
-`promote` until it runs one.
+## 5. A unit that writes content
+
+A decoder, an encoder, a map or a disassembler derives from the class of
+what it is called as and returns a `ContentStep`, whose `Apply` reads the
+content and writes what it makes of it:
+
+```csharp
+public sealed class Upper : TransformUnit
+{
+    public override string Name => "Upper";
+
+    public override ContentStep Open(StepSettings settings) => new Raising();
+
+    private sealed class Raising : ContentStep
+    {
+        public override void Apply(Stream content, ContentCall call)
+        {
+            using StreamReader text = new(content);
+            call.Output.Write(Encoding.UTF8.GetBytes(text.ReadToEnd().ToUpperInvariant()));
+        }
+    }
+}
+```
+
+`ContentCall.Value` reads the Message's context, which a `DemoteUnit` writes
+into the content; `EndMessage` ends each Message a `DebatchUnit` splits off;
+`Refuse` refuses the Message. `StepSettings.Stage` tells a decoder on
+receive from an encoder on send.

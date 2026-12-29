@@ -7,10 +7,9 @@ namespace Xmip.Module;
 /// <see cref="Export.Unit"/>.
 /// </summary>
 /// <remarks>
-/// Derived through the capability's own class, <see cref="PromoteUnit"/>,
-/// which says what the unit can be called as and at which stages; the
-/// capabilities whose tables <c>xmip_module.h</c> does not declare yet have
-/// no class here (ADR-0075). Those classes are this assembly's alone, so the
+/// Derived through the capability's own class, <see cref="PromoteUnit"/> or
+/// one of <see cref="ContentUnit"/>'s, which says what the unit can be called
+/// as and at which stages (ADR-0075). Those classes are this assembly's alone, so the
 /// hierarchy is closed.
 /// </remarks>
 public closed class Unit
@@ -28,4 +27,7 @@ public closed class Unit
 
     /// <summary>The stages it serves, by the message path's words.</summary>
     internal abstract IReadOnlyList<string> Stages { get; }
+
+    /// <summary>The step its capability's own <c>Open</c> answers.</summary>
+    internal abstract object Opened(StepSettings settings);
 }

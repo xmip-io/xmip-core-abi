@@ -7,7 +7,7 @@ namespace Xmip.Module;
 /// <summary>
 /// The module boundary as a .NET unit meets it: the one exported symbol,
 /// <c>xmip_create_module_v1</c> (<c>xmip_module.h</c> section 7), and the
-/// functions of the table it fills, sections 8 and 14. NativeAOT exports
+/// functions of the table it fills, sections 8, 14 and 15. NativeAOT exports
 /// the symbol from this assembly into the module's library
 /// (<c>UnmanagedEntryPointsAssembly</c>, <c>build/Xmip.Module.targets</c>),
 /// so a node opens a .NET module exactly as it opens a Rust one.
@@ -43,29 +43,12 @@ internal static class Entrypoint
                     return (int)XmipStatus.Unsupported;
                 }
 
-                if (Export.Exported is not PromoteUnit unit)
+                if (Export.Exported is not { } unit)
                 {
                     return (int)XmipStatus.NotFound;
                 }
 
-                XmipPromoteVtable table = new()
-                {
-                    Header = new XmipVtableHeader
-                    {
-                        TraitMajor = 1,
-                        TraitMinor = 0,
-                        Configure = &Configure,
-                        Start = &Lifecycle,
-                        Stop = &Lifecycle,
-                    },
-                    Open = &Open,
-                    Release = &Release,
-                    Promote = &Promote,
-                };
-
-#pragma warning disable CA2000 // The node owns the instance now, and lets it go through Destroy.
-                *handle = ModuleState.Of(unit, table).Handle(&LastError, &Destroy);
-#pragma warning restore CA2000
+                *handle = Serving(unit);
 
                 return Ok;
             }
@@ -75,6 +58,43 @@ internal static class Entrypoint
             {
                 return (int)XmipStatus.Panic;
             }
+        }
+    }
+
+    /// <summary>An instance serving <paramref name="unit"/> through the table
+    /// its capability names.</summary>
+    internal static unsafe XmipModuleHandle Serving(Unit unit)
+    {
+        unsafe
+        {
+            XmipVtableHeader header = new()
+            {
+                TraitMajor = 1,
+                TraitMinor = 0,
+                Configure = &Configure,
+                Start = &Lifecycle,
+                Stop = &Lifecycle,
+            };
+
+#pragma warning disable CA2000 // The node owns the instance now, and lets it go through Destroy.
+            ModuleState state = unit is PromoteUnit
+                ? ModuleState.Of(unit, new XmipPromoteVtable
+                {
+                    Header = header,
+                    Open = &Open,
+                    Release = &Release,
+                    Promote = &Promote,
+                })
+                : ModuleState.Of(unit, new XmipContentVtable
+                {
+                    Header = header,
+                    Open = &Open,
+                    Release = &Release,
+                    Apply = &Apply,
+                });
+#pragma warning restore CA2000
+
+            return state.Handle(&LastError, &Destroy);
         }
     }
 
@@ -149,9 +169,9 @@ internal static class Entrypoint
                 // The settings are read where the node lent them, never
                 // decoded to text first.
                 StepSettings read = StepSettings.Read(stage.Read(), settings.Bytes);
-                Promotion promotion = module.Unit.Open(read);
+                object opened = module.Unit.Opened(read);
 
-                *step = (void*)GCHandle<Promotion>.ToIntPtr(new GCHandle<Promotion>(promotion));
+                *step = (void*)GCHandle<object>.ToIntPtr(new GCHandle<object>(opened));
 
                 return Ok;
             }
@@ -176,7 +196,7 @@ internal static class Entrypoint
             try
             {
                 // Freed however the step's own disposal ends.
-                using GCHandle<Promotion> held = GCHandle<Promotion>.FromIntPtr((nint)step);
+                using GCHandle<object> held = GCHandle<object>.FromIntPtr((nint)step);
 
                 (held.Target as IDisposable)?.Dispose();
             }
@@ -209,7 +229,7 @@ internal static class Entrypoint
                     return (int)XmipStatus.Invalid;
                 }
 
-                Promotion promotion = GCHandle<Promotion>.FromIntPtr((nint)step).Target;
+                Promotion promotion = (Promotion)GCHandle<object>.FromIntPtr((nint)step).Target;
 
                 return Promoting(module, promotion, content, sink);
             }
@@ -254,6 +274,72 @@ internal static class Entrypoint
         }
 
         return promoted.TryGetRefusal(out XmipStatus status, out string? said)
+            ? Failed(module, status, said)
+            : Ok;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe int Apply(
+        void* state,
+        void* step,
+        XmipContentContext* context,
+        XmipReader* content,
+        XmipContentSink* sink)
+    {
+        unsafe
+        {
+            ModuleState? module = null;
+
+            try
+            {
+                module = ModuleState.From(state);
+
+                if (step is null || content is null || sink is null)
+                {
+                    return (int)XmipStatus.Invalid;
+                }
+
+                ContentStep opened = (ContentStep)GCHandle<object>.FromIntPtr((nint)step).Target;
+
+                using ContentCall call = new(context, sink);
+
+                return Applying(module, opened, call, content);
+            }
+#pragma warning disable CA1031 // Nothing unwinds into the node: a failure here is INTERNAL.
+            catch (Exception defect)
+#pragma warning restore CA1031
+            {
+                return Failed(module, XmipStatus.Internal, defect.Message);
+            }
+        }
+    }
+
+    // One Message through a step that writes content, answered in the order
+    // Promoting answers.
+    private static int Applying(
+        ModuleState module,
+        ContentStep step,
+        ContentCall call,
+        XmipReader* content)
+    {
+        using ContentStream stream = new(content);
+
+        try
+        {
+            step.Apply(stream, call);
+        }
+#pragma warning disable CA1031 // Nothing unwinds into the node: what the unit threw is answered.
+        catch (Exception defect)
+#pragma warning restore CA1031
+        {
+            return call.TryGetRefusal(out XmipStatus refused, out string? why)
+                ? Failed(module, refused, why)
+                : stream.Failure is { } failure
+                    ? Failed(module, failure, ContentStream.Unread)
+                    : Failed(module, XmipStatus.Internal, defect.Message);
+        }
+
+        return call.TryGetRefusal(out XmipStatus status, out string? said)
             ? Failed(module, status, said)
             : Ok;
     }

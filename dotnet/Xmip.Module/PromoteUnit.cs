@@ -34,4 +34,10 @@ public abstract class PromoteUnit : Unit
     /// <exception cref="RefusedException">The settings are not what the unit
     /// can work with; the message says why.</exception>
     public abstract Promotion Open(StepSettings settings);
+
+    /// <inheritdoc/>
+    internal sealed override object Opened(StepSettings settings)
+    {
+        return Open(settings);
+    }
 }

@@ -5,7 +5,7 @@ namespace Xmip.Abi.Test;
 
 /// <summary>The shapes of <c>xmip_module.h</c> a module fills, held to the
 /// header: the value kinds of section 10 by name and number, and the tables
-/// of sections 7, 8 and 14 by their size in pointers.</summary>
+/// of sections 7, 8, 14 and 15 by their size in pointers.</summary>
 public sealed class ModuleShapeTest
 {
     [Fact]
@@ -31,6 +31,9 @@ public sealed class ModuleShapeTest
         Assert.Equal(8 + (3 * pointer), header);
         Assert.Equal(header + (3 * pointer), Unsafe.SizeOf<XmipPromoteVtable>());
         Assert.Equal(2 * pointer, Unsafe.SizeOf<XmipPromotionSink>());
+        Assert.Equal(header + (3 * pointer), Unsafe.SizeOf<XmipContentVtable>());
+        Assert.Equal(2 * pointer, Unsafe.SizeOf<XmipContentContext>());
+        Assert.Equal(3 * pointer, Unsafe.SizeOf<XmipContentSink>());
         Assert.Equal(2 * pointer, Unsafe.SizeOf<XmipReader>());
         Assert.Equal(2 * pointer, Unsafe.SizeOf<XmipSlice>());
         Assert.Equal(5 * pointer, Unsafe.SizeOf<XmipHost>());

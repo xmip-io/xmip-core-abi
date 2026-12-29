@@ -8,10 +8,10 @@
 //! names.
 //!
 //! Declarations only. Nothing here dereferences a pointer, so nothing here is
-//! `unsafe` — the workspace's `deny(unsafe_code)` stands untouched. The one
-//! place that legitimately crosses the boundary in this repository is the
-//! conformance fixture in `examples/`, which lowers the lint at the top of the
-//! file with its reason.
+//! `unsafe` — the workspace's `deny(unsafe_code)` stands untouched. What
+//! crosses the boundary in this repository is [`crate::export`], which a
+//! unit written in Rust is exported through, and the conformance fixture in
+//! `examples/`; each lowers the lint at the top of the file with its reason.
 //!
 //! What a pointer here borrows carries its lifetime, so the side that reads
 //! it holds the borrow to what the header promises: a [`Str`] or a
@@ -20,8 +20,10 @@
 
 use core::marker::PhantomData;
 
+mod content;
 mod vtable;
 
+pub use content::{ContentContext, ContentSink, ContentVtable};
 pub use vtable::{
     ContractVtable, DIR_RECEIVE, DIR_SEND, DeliverySink, Diagnostic, PromoteVtable, PromotionSink,
     TransportVtable, VtableHeader, WorkProcessVtable, value_kind,
