@@ -25,8 +25,8 @@ mod vtable;
 
 pub use content::{ContentContext, ContentSink, ContentVtable};
 pub use vtable::{
-    ContractVtable, DIR_RECEIVE, DIR_SEND, DeliverySink, Diagnostic, PromoteVtable, PromotionSink,
-    TransportVtable, VtableHeader, WorkProcessVtable, value_kind,
+    ContractVtable, DIR_RECEIVE, DIR_SEND, DeliverySink, DesignFormatVtable, Diagnostic,
+    PromoteVtable, PromotionSink, TransportVtable, VtableHeader, WorkProcessVtable, value_kind,
 };
 
 /// Header section 3. `i32`, because that is what crosses the boundary.

@@ -242,11 +242,13 @@ pub mod catalogue;
 pub mod dead_message;
 pub mod design;
 pub mod document;
+pub mod drawn_line;
 pub mod event;
 pub mod instance;
 pub mod message;
 pub mod module_probe;
 pub mod process;
+pub mod process_design;
 pub mod publication;
 pub mod remote;
 pub mod report;
@@ -418,6 +420,18 @@ mod tests {
                 design::CLUSTER_SLICES_ENTRYPOINT,
             ),
             (
+                "XMIP_CLUSTER_CHECK_ENTRYPOINT",
+                design::CLUSTER_CHECK_ENTRYPOINT,
+            ),
+            (
+                "XMIP_CLUSTER_RUNS_ENTRYPOINT",
+                design::CLUSTER_RUNS_ENTRYPOINT,
+            ),
+            (
+                "XMIP_CLUSTER_PUBLISH_ENTRYPOINT",
+                design::CLUSTER_PUBLISH_ENTRYPOINT,
+            ),
+            (
                 "XMIP_PROCESS_DECLARE_ENTRYPOINT",
                 process::PROCESS_DECLARE_ENTRYPOINT,
             ),
@@ -433,6 +447,31 @@ mod tests {
             (
                 "XMIP_MODULE_PROBE_ENTRYPOINT",
                 module_probe::MODULE_PROBE_ENTRYPOINT,
+            ),
+            ("XMIP_MODULES_ENTRYPOINT", module_probe::MODULES_ENTRYPOINT),
+            (
+                "XMIP_MODULE_CARRY_ENTRYPOINT",
+                module_probe::MODULE_CARRY_ENTRYPOINT,
+            ),
+            (
+                "XMIP_PROCESS_DESIGN_VIEW_ENTRYPOINT",
+                process_design::PROCESS_DESIGN_VIEW_ENTRYPOINT,
+            ),
+            (
+                "XMIP_PROCESS_DESIGN_EDIT_ENTRYPOINT",
+                process_design::PROCESS_DESIGN_EDIT_ENTRYPOINT,
+            ),
+            (
+                "XMIP_PROCESS_DESIGN_CHECK_ENTRYPOINT",
+                process_design::PROCESS_DESIGN_CHECK_ENTRYPOINT,
+            ),
+            (
+                "XMIP_PROCESS_DESIGN_COMPILE_ENTRYPOINT",
+                process_design::PROCESS_DESIGN_COMPILE_ENTRYPOINT,
+            ),
+            (
+                "XMIP_DRAWN_LINES_ENTRYPOINT",
+                drawn_line::DRAWN_LINES_ENTRYPOINT,
             ),
             (
                 "XMIP_DOCUMENT_READ_ENTRYPOINT",

@@ -261,9 +261,60 @@ pub struct PromoteVtable {
     >,
 }
 
+/// Header section 16: a Work Process design format. Each call takes the design's text and
+/// writes its answer, or on `CONTRACT` why it refused, into the host's buffer, or answers
+/// `CAPACITY` with the bytes it needs in `out_len`. The module keeps nothing between calls.
+#[repr(C)]
+#[derive(Debug)]
+pub struct DesignFormatVtable {
+    /// Configuration and lifecycle, which every trait table begins with.
+    pub header: VtableHeader,
+    /// Called by the host for the design as a designer draws it, as JSON.
+    pub view: Option<
+        unsafe extern "C" fn(
+            state: *mut core::ffi::c_void,
+            design: Str<'_>,
+            out: *mut u8,
+            cap: usize,
+            out_len: *mut usize,
+        ) -> i32,
+    >,
+    /// Called by the host for the design's text with one edit, JSON, made to it.
+    pub edit: Option<
+        unsafe extern "C" fn(
+            state: *mut core::ffi::c_void,
+            design: Str<'_>,
+            edit: Str<'_>,
+            out: *mut u8,
+            cap: usize,
+            out_len: *mut usize,
+        ) -> i32,
+    >,
+    /// Called by the host for the program the design compiles to, or every refusal by the
+    /// element it names, in `xmip-core-process`'s compiled form: both are `OK`.
+    pub compile: Option<
+        unsafe extern "C" fn(
+            state: *mut core::ffi::c_void,
+            design: Str<'_>,
+            out: *mut u8,
+            cap: usize,
+            out_len: *mut usize,
+        ) -> i32,
+    >,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_design_format_table_is_the_headers_shape() {
+        let pointer = size_of::<usize>();
+        assert_eq!(
+            size_of::<DesignFormatVtable>(),
+            size_of::<VtableHeader>() + 3 * pointer
+        );
+    }
 
     #[test]
     fn the_promote_table_is_the_headers_shape() {

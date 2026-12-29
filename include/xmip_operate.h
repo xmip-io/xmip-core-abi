@@ -1067,8 +1067,8 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
  * asks the same to show the file and to edit its Parties (ADR-0031,
  * amendment 2026-10-05: only cluster.xmip is edited, and saving
  * it slices it for each node, signed, amendment 2026-11-06). Pure like
- * section 7, but xmip_cluster_signed_slice_v1: no handle, any thread,
- * before any node. Validating the file is xmip_validate_v1's, node by node.
+ * section 7, but xmip_cluster_signed_slice_v1 and xmip_cluster_publish_v1:
+ * no handle, any thread, before any node. Validating the file is xmip_validate_v1's, node by node.
  *
  * One shape for them all. input is the text the export reads; argument is
  * the edit xmip_cluster_edit_v1 makes, the node xmip_cluster_slices_v1
@@ -1123,8 +1123,12 @@ typedef XmipStatus (*XmipAuditReadFn)(XmipStr directory,
  *                             remove, add-entry, remove-entry (refused while
  *                             anything names the entry, unless references),
  *                             add-node, rename (with every name standing
- *                             for it), refer, rename-key, and an
- *                             Application's own.
+ *                             for it), refer, rename-key, run ({section,
+ *                             from, to}: the work designed at section runs on
+ *                             the node to instead of from, either left out;
+ *                             the first of a file no binding of which names
+ *                             a node binds the rest where the placement had
+ *                             it), and an Application's own.
  *   xmip_cluster_slices_v1    a cluster's cluster.xmip in, a node's name or
  *                             empty as argument; out
  *                             {"slices":[{"node","text"}]}, each node's
@@ -1164,6 +1168,28 @@ typedef XmipStatus (*XmipDesignFn)(XmipStr input, XmipStr argument,
 #define XMIP_CLUSTER_EDIT_ENTRYPOINT     "xmip_cluster_edit_v1"
 #define XMIP_CLUSTER_SLICES_ENTRYPOINT   "xmip_cluster_slices_v1"
 #define XMIP_CLUSTER_SIGNED_SLICE_ENTRYPOINT "xmip_cluster_signed_slice_v1"
+/* XmipDesignFn: cluster TOML; {"problems"}, everything the runtime finds in the
+ * way of its nodes taking it: each said in one sentence, with nodes, the table
+ * (section) and key it asks for, both paths, and at, the bytes it is shown at;
+ * paths empty and at absent where none. Empty for a design that can be published. */
+#define XMIP_CLUSTER_CHECK_ENTRYPOINT    "xmip_cluster_check_v1"
+/* XmipDesignFn: cluster TOML; {"nodes", "work", "refused", "unfit", "bound"}: each node
+ * {"node","roles","band","column"} in the order the map stands them, its band
+ * an XmipTopologyBand and its column an XmipTopologyColumn; each Receive
+ * Location, Send Port and Work Process as {"section","nodes"}, by its table in
+ * its Application's design, with the nodes its bindings name (bound), else
+ * those the one placement gives it; and each {"said","sections"} no node takes,
+ * every one of them where sections is empty, and as unfit each bound to a node
+ * that does not serve it. An unfinished binding runs on none. */
+#define XMIP_CLUSTER_RUNS_ENTRYPOINT     "xmip_cluster_runs_v1"
+/* XmipDesignFn: cluster TOML and JSON {directory, authority}, a full path and,
+ * optional, the folder of the authority that signs. Writes every node's signed
+ * slice to <directory>/<node>/node.xmip and answers {"nodes"}. Refused, and
+ * nothing written, while xmip_cluster_check_v1 finds a problem, where the
+ * process's account is no Developer of the cluster (XMIP_E_AUTH), and where a
+ * node's folder does not hold the authority's certificate (XMIP_E_STATE),
+ * which an isolated session places there. */
+#define XMIP_CLUSTER_PUBLISH_ENTRYPOINT  "xmip_cluster_publish_v1"
 
 /* ===================================================================== */
 /* 11. Events, subscribed                                                */
@@ -2700,6 +2726,39 @@ typedef XmipStatus (*XmipModuleProbeFn)(XmipStr library, uint8_t *out, size_t ca
 
 #define XMIP_MODULE_PROBE_ENTRYPOINT "xmip_module_probe_v1"
 
+/*
+ * What a program can use is asked in one enumeration, whether the program
+ * links it or a library on the path holds it, and no list of names is kept.
+ *
+ * xmip_modules_v1 takes the path of a folder, or empty, and writes every
+ * module it finds as JSON into out: {"modules":[...]}, each the object
+ * xmip_module_probe_v1 answers - first those the program carried, library
+ * empty, in the order carried, then each library in the folder itself,
+ * named as this platform names one, in the order of their names. A library
+ * that is no module, or one the host refuses, is there with why. A module's
+ * descriptor says what it provides: module the trait, standard whose. Every
+ * library in the folder is opened, asked and unloaded, so the path is one
+ * whose code the caller trusts. XMIP_OK; XMIP_E_INVALID with the refusal
+ * where the folder cannot be read; XMIP_E_MALFORMED when it is not UTF-8.
+ *
+ * xmip_module_carry_v1 hands over the entrypoint of a module the calling
+ * program links, an xmip_create_module_v1 under any name, which lives as
+ * long as the process does. It is asked once here and judged as a probe
+ * judges a library; from then on it is found as one on a path is, before
+ * them. Carried twice it is there once. XMIP_OK with nothing in out;
+ * XMIP_E_INVALID for NULL, or with why the host refuses it.
+ *
+ * Neither is pure, as the probe is not. Any thread, before, during and
+ * without a node; a node's build only. Optional symbols;
+ * XMIP_OPERATE_VERSION is unchanged.
+ */
+typedef XmipStatus (*XmipModuleCarryFn)(XmipCreateModuleFn create, uint8_t *out,
+                                        size_t cap, size_t *out_len);
+
+/* XmipModuleProbeFn, its library the folder's path. */
+#define XMIP_MODULES_ENTRYPOINT      "xmip_modules_v1"
+#define XMIP_MODULE_CARRY_ENTRYPOINT "xmip_module_carry_v1"
+
 /* ===================================================================== */
 /* 27. A configuration document, read, written, one key set and kept     */
 /* ===================================================================== */
@@ -3551,7 +3610,8 @@ typedef XmipStatus (*XmipPublicationInstancesFn)(const XmipPublication *publicat
  *
  * number is the type's, word how a line names it (message, journey,
  * subscription, event-subscription, send-port, receive-location, node,
- * stage, work-process, setting, identity, firewall-crossing), name and
+ * stage, work-process, setting, identity, firewall-crossing, debugger,
+ * breakpoint), name and
  * called how a person reads it (a Message; Messages are listed by their
  * identifier, key); audited what an
  * act on one is audited under before the action's word (journey.resume,
@@ -3603,6 +3663,180 @@ typedef XmipStatus (*XmipActionPreviewFn)(XmipStr input, uint8_t *out, size_t ca
 
 #define XMIP_ACTION_TYPES_ENTRYPOINT   "xmip_action_types_v1"
 #define XMIP_ACTION_PREVIEW_ENTRYPOINT "xmip_action_preview_v1"
+
+/* ===================================================================== */
+/* 31. A Work Process design, viewed, edited, checked and compiled       */
+/* ===================================================================== */
+
+/*
+ * A Work Process is designed in a design format, a module's trait
+ * (xmip_module.h section 16), and compiled to the unit a node loads
+ * (ADR-0066). No format is known here by name: the one a design names is
+ * found in section 26's enumeration, among the modules the program carried
+ * and, where a path is named, those in it. Every surface asks here, so what
+ * a design means, how it is drawn and what it compiles to is said once.
+ *
+ * Each export is section 10's XmipDesignFn: input the design's text,
+ * argument a JSON object, or empty where every key is optional. A key not
+ * named below is refused. Every argument may hold
+ *   format  the word the design is read by, a design format's standard in
+ *           any case; "bpmn" where it is not given;
+ *   path    the folder whose module libraries are looked in after what the
+ *           program carried; none where it is not given.
+ *
+ *   xmip_process_design_view_v1     the design as a designer draws it out,
+ *                             JSON in the format's own shape.
+ *   xmip_process_design_edit_v1     also edit, one edit, an object in the
+ *                             format's own shape; the design's whole text
+ *                             out, everything the edit does not touch as it
+ *                             was. Nothing is written to a file.
+ *   xmip_process_design_check_v1    {"problems":[{"at","why"}]} out: every
+ *                             refusal a compile would answer, at the
+ *                             element it names; none where it compiles.
+ *   xmip_process_design_compile_v1  also design, the design's file as the
+ *                             developer names it, module, the module's name,
+ *                             and optionally version, [major,minor,patch],
+ *                             0.1.0 where it is not given; {"crate",
+ *                             "files":[{"path","text"}]} out: the folder the
+ *                             unit is written in, named for its crate, and
+ *                             each file in it - Cargo.toml, src/lib.rs, and
+ *                             module.toml, its [[modules]] entry for
+ *                             cluster.xmip. The caller writes them.
+ *
+ * XMIP_OK with the answer; XMIP_E_INVALID with the refusal in out: no
+ * module holds the format, named with those that are held; the design or
+ * the edit does not read; a compile's every refusal, one a line; a module
+ * name cargo refuses. XMIP_E_MALFORMED when a text is not UTF-8, or, with
+ * why in out, when argument is not the object asked for. No handle, any
+ * thread, before, during and without a node; pure where no path is named,
+ * and where one is, its libraries are opened as xmip_modules_v1 opens them.
+ * A node's build only. Optional symbols; XMIP_OPERATE_VERSION is unchanged.
+ */
+#define XMIP_PROCESS_DESIGN_VIEW_ENTRYPOINT    "xmip_process_design_view_v1"
+#define XMIP_PROCESS_DESIGN_EDIT_ENTRYPOINT    "xmip_process_design_edit_v1"
+#define XMIP_PROCESS_DESIGN_CHECK_ENTRYPOINT   "xmip_process_design_check_v1"
+#define XMIP_PROCESS_DESIGN_COMPILE_ENTRYPOINT "xmip_process_design_compile_v1"
+
+/* ===================================================================== */
+/* 32. The lines of a map, drawn                                         */
+/* ===================================================================== */
+
+/*
+ * A map's lines are drawn by one rule, asked here by every surface that
+ * draws one, so a line takes the same way in Operations' Topology and in the
+ * designer. A clear way is one smooth curve; a way a box stands in goes
+ * round it, its corners rounded; an end keeps a small gap to its box.
+ * Coordinates are the caller's drawing's own, y downward.
+ *
+ * xmip_drawn_lines_v1 is section 10's XmipDesignFn. argument is empty; input
+ * is one drawing, every line of it asked at once:
+ *   {"boxes":[{"x","y","half_width","half_height","outside","crossed"}],
+ *    "lines":[{"from","to","way","at"}]}
+ *   x, y       the box's center;
+ *   half_*     half its size, 56 and 30 where they are not given; 0 is a
+ *              point, which a line meets;
+ *   outside    true for what stands outside the frame, as a Party does;
+ *              false where it is not given;
+ *   crossed    true for what no line goes round, a frame's edge; false
+ *              where it is not given;
+ *   from, to   a line's ends, each a box by its place in boxes, from 0;
+ *   way        "around", what stands between its ends, where it is not
+ *              given; "straight"; or "down", one curve that leaves and
+ *              arrives straight down;
+ *   at         the points asked for on the line, each a share of its
+ *              length from 0 to 1; none where it is not given.
+ *
+ * XMIP_OK with {"lines":[{"path","points","reach"}]} out, a line for each
+ * asked, in order: path an SVG path's d, points [x,y] for each of at, and
+ * reach the [left,top,right,bottom] of the curve. XMIP_E_INVALID with why in
+ * out when input is not that, a key is not one above, or a line ends at a
+ * box that is not there; XMIP_E_MALFORMED when it is not UTF-8. No handle,
+ * any thread, before, during and without a node, and pure. The remote build
+ * exports it too. XMIP_OPERATE_VERSION is unchanged.
+ */
+#define XMIP_DRAWN_LINES_ENTRYPOINT "xmip_drawn_lines_v1"
+
+/* ===================================================================== */
+/* 33. The debugger: breakpoints and the Journeys paused at them         */
+/* ===================================================================== */
+
+/*
+ * The debugger is the cluster's: Xmip Storage keeps whether it is active,
+ * its breakpoints and its paused Journeys, and any node of the cluster
+ * answers for all of them. A Journey that reaches a breakpoint pauses there,
+ * before its Subscription's destination takes it: its place kept, those
+ * behind it in its sequence waiting, every other passing. Nothing waits in a
+ * thread for it, and a node that stops leaves it to another.
+ *
+ * What acts on it is an action of its type (section 30), asked through
+ * xmip_surface_act_v1, an Operator's as every act is, of the node
+ * the debugger was read from, which its answer names:
+ *   Debugger      Activate, Deactivate, its target the cluster's scope;
+ *                 deactivated, every paused Journey goes on, and so it does
+ *                 once every node of the cluster stopped;
+ *   Breakpoint    Remove, its target the breakpoint's identifier; a Journey
+ *                 paused at it stays so until it is resumed;
+ *   Subscription  Debug, a breakpoint set on it in the whole cluster, the
+ *                 debugger active;
+ *   Journey       Resume, in the state Paused, at any node of the cluster.
+ *
+ * What is read and set is here, each export section 28.2's XmipSurfaceAskFn:
+ * a surface on a node's local endpoint or its operate listener, the caller
+ * as there, input a JSON object, argument empty. Each input may hold node,
+ * the node or the cluster asked, any the surface's node runs beside where it
+ * is not given. A key not named below is refused.
+ *
+ *   xmip_surface_debugger_v1        an Observer's. Input, every key optional:
+ *                             after, a revision: answered once the debugger
+ *                             is past it, a change waking the wait and never
+ *                             a look, or as it stands after within_ms
+ *                             milliseconds, 25,000 at most and where not
+ *                             given - waiting for the next pause is this,
+ *                             the wait on a connection of its own;
+ *                             paused_after, the place the page of paused
+ *                             Journeys follows; most, how many, 256 at most.
+ *       {"cluster","node","revision","active","by","since_unix_nanos",
+ *        "breakpoints":[{"id","scope","expression","from_hit","all",
+ *                        "journey","by","set_unix_nanos","hits"}],
+ *        "paused":[{"journey","state","breakpoint","message","node",
+ *                   "subscription","place","paused_unix_nanos"}]}
+ *
+ *   xmip_surface_set_breakpoint_v1  an Operator's, audited. Input scope, a
+ *                             Subscription's:
+ *                             <cluster>/subscription/<name> on every node of
+ *                             the cluster, <cluster>/node/<node>/
+ *                             subscription/<name> on one; and optionally
+ *                             expression, an Expression the Message's
+ *                             properties must hold; from_hit, the first hit
+ *                             that pauses, 1 where not given; all, true for
+ *                             every Journey that reaches it, else one at a
+ *                             time, the next pausing once that one is
+ *                             resumed; journey, the only Journey it is for;
+ *                             id, the breakpoint it replaces. Scope and
+ *                             expression are 4,096 bytes each at most, and a
+ *                             cluster keeps 256 breakpoints.
+ *       {"id","said"}
+ *
+ *   xmip_surface_paused_journey_v1  a Developer's, audited, since it shows
+ *                             what the Message carries. Input journey, and
+ *                             optionally section and page, both 0 where not
+ *                             given.
+ *       {"paused":as listed above,
+ *        "context":[{"name","value"}],"properties":[{"name","value"}],
+ *        "sections":[{"name","media_type","length"}],
+ *        "content":{"section","page","pages","base64"}}
+ *
+ * XMIP_OK with the answer. Else its words in out: XMIP_E_AUTH refused by
+ * role; XMIP_E_INVALID refused by the node, which says why; XMIP_E_MALFORMED
+ * for an input that is no JSON; XMIP_E_IO where Xmip Storage did not answer;
+ * XMIP_E_UNAVAILABLE where the node was not reached; XMIP_E_UNSUPPORTED on a
+ * snapshot, which reaches none; XMIP_E_TRUNCATED where a breakpoint was sent
+ * and the node lost before it answered: it may be set, so look before
+ * setting it again. Optional symbols; XMIP_OPERATE_VERSION is unchanged.
+ */
+#define XMIP_SURFACE_DEBUGGER_ENTRYPOINT       "xmip_surface_debugger_v1"
+#define XMIP_SURFACE_SET_BREAKPOINT_ENTRYPOINT "xmip_surface_set_breakpoint_v1"
+#define XMIP_SURFACE_PAUSED_JOURNEY_ENTRYPOINT "xmip_surface_paused_journey_v1"
 
 #ifdef __cplusplus
 }

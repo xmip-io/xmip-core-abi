@@ -56,6 +56,15 @@ public static partial class OperateAbi
     /// <summary>The connected cluster's audit, under its Operator permission.</summary>
     public const string SurfaceAuditEntrypoint = "xmip_surface_audit_v1";
 
+    /// <summary>The debugger as it stands, or once it changed.</summary>
+    public const string SurfaceDebuggerEntrypoint = "xmip_surface_debugger_v1";
+
+    /// <summary>A breakpoint set.</summary>
+    public const string SurfaceSetBreakpointEntrypoint = "xmip_surface_set_breakpoint_v1";
+
+    /// <summary>One paused Journey with a page of its content.</summary>
+    public const string SurfacePausedJourneyEntrypoint = "xmip_surface_paused_journey_v1";
+
     /// <summary>A secret set through a node.</summary>
     public const string SurfaceSetSecretEntrypoint = "xmip_surface_set_secret_v1";
 

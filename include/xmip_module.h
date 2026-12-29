@@ -592,6 +592,41 @@ typedef struct {
                         const XmipContentSink *sink);
 } XmipContentVtable;
 
+/* ===================================================================== */
+/* 16. Trait: design format                                              */
+/* ===================================================================== */
+
+/*
+ * A format a Work Process is designed in: a design drawn, edited and
+ * compiled (ADR-0066). The descriptor's module is "design-format" and its
+ * standard the word a design names the format by: "bpmn". The design's text
+ * is all a call is given: a document it names beside itself is refused, and
+ * nothing is fetched. The module keeps nothing between calls.
+ *
+ * view answers the design as a designer draws it, a JSON object in the
+ * format's own shape, what keeps the design from compiling among it. edit
+ * makes one edit, a JSON object in the format's own shape, and answers the
+ * design's whole text with everything the edit does not touch as it was.
+ * compile answers, in xmip-core-process's compiled form, the program the
+ * design compiles to, or every refusal by the element it names: both are
+ * XMIP_OK, since the format read the design and said what it holds.
+ *
+ * Each writes its answer into out and its length into out_len. A design or
+ * an edit that does not read is XMIP_E_CONTRACT with why, one sentence, in
+ * out. Where cap is too small for either, nothing is written, out_len is
+ * the bytes needed and XMIP_E_CAPACITY is returned, and the host asks again.
+ */
+typedef struct {
+    XmipVtableHeader header;
+
+    XmipStatus (*view)(void *state, XmipStr design,
+                       uint8_t *out, size_t cap, size_t *out_len);
+    XmipStatus (*edit)(void *state, XmipStr design, XmipStr edit,
+                       uint8_t *out, size_t cap, size_t *out_len);
+    XmipStatus (*compile)(void *state, XmipStr design,
+                          uint8_t *out, size_t cap, size_t *out_len);
+} XmipDesignFormatVtable;
+
 #ifdef __cplusplus
 }  /* extern "C" */
 #endif

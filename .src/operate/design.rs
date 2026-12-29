@@ -5,7 +5,7 @@
 //! asks the runtime's library, which forwards each call to
 //! `xmip-core-configure`, where the cluster's file, its views, a Xmip
 //! Application's routes, its filters, every edit and the one slicing are
-//! read, and a Work Process design is drawn, edited and compiled. Nine
+//! read, and a Work Process design is drawn, edited and compiled. Eleven
 //! exports, one shape: text in, the answer written into the
 //! caller's buffer as UTF-8 and its true length in `out_len`, the way
 //! `xmip_validate_v1` writes its report. Declarations only; the runtime's
@@ -44,6 +44,20 @@ pub const CLUSTER_SLICES_ENTRYPOINT: &str = "xmip_cluster_slices_v1";
 /// beside the cluster's file, and the authority's certificate out (ADR-0031,
 /// amendments 2026-11-06, 2026-11-19 and 2026-11-25).
 pub const CLUSTER_SIGNED_SLICE_ENTRYPOINT: &str = "xmip_cluster_signed_slice_v1";
+
+/// `xmip_cluster_check_v1`: a cluster's `cluster.xmip` in; every problem the
+/// runtime finds in it out, each with its nodes, table, key and bytes.
+pub const CLUSTER_CHECK_ENTRYPOINT: &str = "xmip_cluster_check_v1";
+
+/// `xmip_cluster_runs_v1`: a cluster's `cluster.xmip` in; which nodes run
+/// each piece of its work out, and which work no node takes, with why.
+pub const CLUSTER_RUNS_ENTRYPOINT: &str = "xmip_cluster_runs_v1";
+
+/// `xmip_cluster_publish_v1`: a cluster's `cluster.xmip` in, and
+/// `{"directory"}`, and where given `"authority"`; every node's signed slice
+/// written beneath the folder, or none while a problem is left, and the nodes
+/// out.
+pub const CLUSTER_PUBLISH_ENTRYPOINT: &str = "xmip_cluster_publish_v1";
 
 /// The one shape of them all. `input` is the text the export reads,
 /// `argument` the edit or the node where one is taken and empty otherwise.

@@ -46,6 +46,14 @@ pub const FAILED_ENTRYPOINT: &str = "xmip_surface_failed_v1";
 pub const SECRETS_ENTRYPOINT: &str = "xmip_surface_secrets_v1";
 /// `xmip_surface_audit_v1`: the selected connection's cluster audit.
 pub const AUDIT_ENTRYPOINT: &str = "xmip_surface_audit_v1";
+/// `xmip_surface_debugger_v1`: the debugger as it stands, or once it changed
+/// (section 33).
+pub const DEBUGGER_ENTRYPOINT: &str = "xmip_surface_debugger_v1";
+/// `xmip_surface_set_breakpoint_v1`: a breakpoint set (section 33).
+pub const SET_BREAKPOINT_ENTRYPOINT: &str = "xmip_surface_set_breakpoint_v1";
+/// `xmip_surface_paused_journey_v1`: one paused Journey with a page of its
+/// content (section 33).
+pub const PAUSED_JOURNEY_ENTRYPOINT: &str = "xmip_surface_paused_journey_v1";
 /// `xmip_surface_set_secret_v1`: a secret set through a node.
 pub const SET_SECRET_ENTRYPOINT: &str = "xmip_surface_set_secret_v1";
 /// `xmip_surface_decided_v1`: the surface a line and a document choose.
@@ -178,6 +186,9 @@ mod tests {
             ("SECRETS", SECRETS_ENTRYPOINT),
             ("AUDIT", AUDIT_ENTRYPOINT),
             ("SET_SECRET", SET_SECRET_ENTRYPOINT),
+            ("DEBUGGER", DEBUGGER_ENTRYPOINT),
+            ("SET_BREAKPOINT", SET_BREAKPOINT_ENTRYPOINT),
+            ("PAUSED_JOURNEY", PAUSED_JOURNEY_ENTRYPOINT),
             ("DECIDED", DECIDED_ENTRYPOINT),
             ("NAMED", NAMED_ENTRYPOINT),
             ("UNLISTED", UNLISTED_ENTRYPOINT),

@@ -428,6 +428,20 @@ any thread may call `promote` on it at any time, many at once. A unit written
 in .NET is published with NativeAOT over `Xmip.Module`, which exports this
 table; the runtime's loader is `ffi/loaded_promotion.rs`.
 
+### Design format
+
+Header section 16 (ADR-0066). A format a Work Process is designed in: the
+descriptor's module is `design-format` and its standard the word a design names
+the format by, `bpmn`. `view` answers the design as a designer draws it and
+`edit` the design's text with one edit made, a view and an edit JSON in the
+format's own shape; `compile` answers, in `xmip-core-process`'s compiled form,
+the program or every refusal by the element it names. Each writes into the
+host's buffer, answers `XMIP_E_CAPACITY` with the bytes it needs where that is
+too small, and `XMIP_E_CONTRACT` with why, in the buffer, where the design or
+the edit does not read. The design's text is all a format is given. A Rust
+format implements `process::DesignFormat`, and `process::export_design_format!`
+exports this table; the runtime's loader is `ffi/loaded_design_format.rs`.
+
 ---
 
 ## 11. Conformance
