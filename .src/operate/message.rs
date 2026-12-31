@@ -24,7 +24,7 @@ pub const PUBLICATION_FAILED_MESSAGES_ENTRYPOINT: &str = "xmip_publication_faile
 /// `port` (empty: every one) of every node in this process at or beneath
 /// `node` (empty: all), read from Xmip Storage from the place `from` on, at
 /// most `most` of each Port, as JSON.
-pub type FailedMessagesFn = unsafe extern "C" fn(
+pub type XmipFailedMessagesFn = unsafe extern "C" fn(
     node: Scope<'_>,
     port: Str<'_>,
     from: u64,
@@ -36,7 +36,7 @@ pub type FailedMessagesFn = unsafe extern "C" fn(
 
 /// `xmip_publication_failed_messages_v1`: the Messages that failed a read
 /// publication carries, as JSON.
-pub type PublicationFailedMessagesFn = unsafe extern "C" fn(
+pub type XmipPublicationFailedMessagesFn = unsafe extern "C" fn(
     publication: *const super::publication::Publication,
     out: *mut u8,
     cap: usize,
