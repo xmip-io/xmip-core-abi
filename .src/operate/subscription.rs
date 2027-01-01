@@ -1,8 +1,8 @@
 //! Header section 14: a node's Subscriptions, seen (ADR-0013, amendment
 //! 2026-09-30).
 //!
-//! A Subscription picks a published Message up and opens a Journey; it is
-//! configuration, drawn in a Xmip Application and bound in a node's TOML,
+//! A Journey is created when a Subscription matches a published Message, which
+//! is routing. A Subscription is configuration, drawn in a Xmip Application and bound in a node's TOML,
 //! and added and removed there. An operator lists them here, and pauses or
 //! resumes one at a node's door, through section 17's act and Xmip Storage
 //! (ADR-0014, amendment 2026-11-13). The runtime's library forwards every
