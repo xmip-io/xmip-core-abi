@@ -958,11 +958,7 @@ typedef enum {
     XMIP_PHASE_FAILURE  = 3
 } XmipPhase;
 
-typedef enum {
-    XMIP_SEVERITY_INFORMATION = 0,
-    XMIP_SEVERITY_WARNING     = 1,
-    XMIP_SEVERITY_ERROR       = 2
-} XmipSeverity;
+/* XmipSeverity is xmip_module.h section 3: one for both boundaries. */
 
 typedef enum {
     XMIP_KEPT_SUPPRESSED       = 0,

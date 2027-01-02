@@ -1,10 +1,12 @@
 using System.Runtime.CompilerServices;
 using Xmip.Abi.Module;
+using Xmip.Abi.Operate;
 
 namespace Xmip.Abi.Test;
 
 /// <summary>The shapes of <c>xmip_module.h</c> a module fills, held to the
-/// header: the value kinds of section 10 by name and number, and the tables
+/// header: the severities of section 3 and the value kinds of section 10 by
+/// name and number, and the tables
 /// of sections 7, 8, 14 and 15 by their size in pointers.</summary>
 public sealed class ModuleShapeTest
 {
@@ -18,6 +20,20 @@ public sealed class ModuleShapeTest
         foreach ((string name, int value) in header)
         {
             Assert.Equal(value, (int)Enum.Parse<XmipValueKind>(Header.MemberName(name)));
+        }
+    }
+
+    [Fact]
+    public void EverySeverityIsTheHeadersByNameAndNumber()
+    {
+        IReadOnlyDictionary<string, int> header = Header.Enumerators("SEVERITY", "xmip_module.h");
+
+        Assert.NotEmpty(header);
+        Assert.Equal(header.Count, Enum.GetValues<AuditSeverity>().Length);
+
+        foreach ((string name, int value) in header)
+        {
+            Assert.Equal(value, (int)Enum.Parse<AuditSeverity>(Header.MemberName(name)));
         }
     }
 

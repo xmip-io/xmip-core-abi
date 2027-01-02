@@ -89,6 +89,19 @@ pub mod status {
     }
 }
 
+/// How severe what is said is, a [`Diagnostic`] or a program's audit record;
+/// header section 3, `XmipSeverity`. An error among a contract's diagnostics
+/// refuses the stream; what is less is said, and lets it through.
+pub mod severity {
+    /// `XMIP_SEVERITY_INFORMATION`: information, the least severe.
+    pub const INFORMATION: i32 = 0;
+    /// `XMIP_SEVERITY_WARNING`: a warning.
+    pub const WARNING: i32 = 1;
+    /// `XMIP_SEVERITY_ERROR`: an error; an audit record of one is always kept,
+    /// at any phase.
+    pub const ERROR: i32 = 2;
+}
+
 /// A borrowed byte range. Header section 2: never owned by the receiver,
 /// never null-terminated, valid only for the duration of the call it was
 /// passed to. `ptr` may be null only when `len` is 0.

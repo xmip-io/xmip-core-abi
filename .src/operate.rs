@@ -265,10 +265,12 @@ mod tests {
 
     /// The header itself, at compile time. Moving or renaming it fails here.
     const HEADER: &str = include_str!("../include/xmip_operate.h");
+    /// The one it includes, whose severities it takes.
+    const MODULE_HEADER: &str = include_str!("../include/xmip_module.h");
 
     /// `NAME = value,` or `#define NAME value` in the header, as an integer.
     fn header_value(name: &str) -> i64 {
-        for line in HEADER.lines() {
+        for line in HEADER.lines().chain(MODULE_HEADER.lines()) {
             let line = line.trim();
 
             if let Some(rest) = line.strip_prefix("#define ") {
@@ -292,7 +294,7 @@ mod tests {
             }
         }
 
-        panic!("{name} is not in xmip_operate.h");
+        panic!("{name} is in neither header");
     }
 
     #[test]

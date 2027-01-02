@@ -3,7 +3,7 @@ namespace Xmip.Abi.Operate;
 /// <summary>
 /// How serious an audited act is, independent of its phase —
 /// <c>doc/audit-record.md</c> in xmip-core-audit. The values are the header's
-/// <c>XMIP_SEVERITY_*</c> (section 9).
+/// <c>XMIP_SEVERITY_*</c> (<c>xmip_module.h</c> section 3).
 /// </summary>
 public enum AuditSeverity
 {

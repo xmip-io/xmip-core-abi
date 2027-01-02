@@ -38,15 +38,7 @@ pub mod phase {
     pub const FAILURE: i32 = 3;
 }
 
-/// Header section 9, `XmipSeverity`, as it crosses.
-pub mod severity {
-    /// `XMIP_SEVERITY_INFORMATION`: information, the least severe.
-    pub const INFORMATION: i32 = 0;
-    /// `XMIP_SEVERITY_WARNING`: a warning.
-    pub const WARNING: i32 = 1;
-    /// `XMIP_SEVERITY_ERROR`: an error; always recorded, at any phase.
-    pub const ERROR: i32 = 2;
-}
+pub use crate::ffi::severity;
 
 /// Header section 9, `XmipKept`: what became of the record.
 pub mod kept {

@@ -164,12 +164,24 @@ typedef int32_t XmipStatus;
     ((s) == XMIP_E_INTERNAL || (s) == XMIP_E_PANIC)
 
 /*
+ * How severe what is said is: a diagnostic here, a program's audit record in
+ * xmip_operate.h section 9. An error among a contract's diagnostics refuses
+ * the stream; what is less is said, and lets it through.
+ */
+typedef enum {
+    XMIP_SEVERITY_INFORMATION = 0,
+    XMIP_SEVERITY_WARNING     = 1,
+    XMIP_SEVERITY_ERROR       = 2
+} XmipSeverity;
+
+/*
  * A structured diagnostic. Used where a status code alone loses information
  * that an operator needs - contract validation above all. Borrowed: valid
  * until the next call on the same module instance.
  */
 typedef struct {
     XmipStatus code;
+    int32_t    severity;   /* XmipSeverity; any other is read as an error    */
     XmipStr    message;    /* human readable, one line, no trailing newline  */
     XmipStr    location;   /* a path expression, or empty                    */
     uint64_t   offset;     /* byte offset in the stream, or UINT64_MAX       */
@@ -456,7 +468,9 @@ typedef struct {
     void       (*release)(void *state, void *contract);
 
     /* Diagnostics are borrowed and valid until the next call on this
-     * instance. A valid stream returns XMIP_OK with out_len 0. */
+     * instance. A valid stream returns XMIP_OK, and XMIP_E_CONTRACT says that
+     * one diagnostic at least is an error. A valid one has out_len 0, or
+     * the diagnostics that are less than an error. */
     XmipStatus (*validate)(void *state, void *contract,
                            const XmipReader *in,
                            const XmipDiagnostic **out, size_t *out_len);

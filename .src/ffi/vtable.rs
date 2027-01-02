@@ -94,6 +94,8 @@ pub struct TransportVtable {
 pub struct Diagnostic<'a> {
     /// The status it reports.
     pub code: i32,
+    /// How severe it is, a `severity` number; any other is read as an error.
+    pub severity: i32,
     /// What a person reads: one line, no trailing newline.
     pub message: Str<'a>,
     /// A path expression to where in the stream, or empty.

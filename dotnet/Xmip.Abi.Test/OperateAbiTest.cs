@@ -271,7 +271,6 @@ public sealed class OperateAbiTest
 
     [Theory]
     [InlineData("PHASE", typeof(AuditPhase))]
-    [InlineData("SEVERITY", typeof(AuditSeverity))]
     [InlineData("KEPT", typeof(AuditKept))]
     public void KnowsEverySectionNineValueTheHeaderDefinesAndNoOther(string family, Type values)
     {

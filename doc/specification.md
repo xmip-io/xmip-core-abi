@@ -290,8 +290,9 @@ Detail beyond the code comes from `last_error`, which is borrowed and valid
 until the next call. It is for humans. Nothing in Xmip may parse it.
 
 Where an operator needs structure — contract validation above all — a trait
-returns `XmipDiagnostic` instead: a code, a message, a path expression saying
-*where*, and a byte offset. A validator that reports only "invalid" against a
+returns `XmipDiagnostic` instead: a code, a severity, a message, a path
+expression saying *where*, and a byte offset. An error refuses the stream; a
+warning and information are said and let it through. A validator that reports only "invalid" against a
 40 MB EDI file has told the operator nothing.
 
 ---
